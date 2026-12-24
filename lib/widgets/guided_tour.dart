@@ -25,7 +25,11 @@ class _TourStep {
   final String title;
   final String body;
 
-  const _TourStep({required this.icon, required this.title, required this.body});
+  const _TourStep({
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
 }
 
 class _GuidedTourDialog extends StatefulWidget {

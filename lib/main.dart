@@ -106,56 +106,59 @@ class LumiLivreApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer4<AuthProvider, ThemeProvider, LocaleProvider,
-        AppUpdateProvider>(
-      builder:
-          (context, auth, themeProvider, localeProvider, appUpdate, _) =>
-              MaterialApp(
-                onGenerateTitle: (context) =>
-                    AppLocalizations.of(context)!.appTitle,
-                debugShowCheckedModeBanner: false,
-                locale: localeProvider.locale,
-                supportedLocales: AppLocalizations.supportedLocales,
-                localizationsDelegates: const [
-                  AppLocalizations.delegate,
-                  GlobalMaterialLocalizations.delegate,
-                  GlobalWidgetsLocalizations.delegate,
-                  GlobalCupertinoLocalizations.delegate,
-                ],
+    return Consumer4<
+      AuthProvider,
+      ThemeProvider,
+      LocaleProvider,
+      AppUpdateProvider
+    >(
+      builder: (context, auth, themeProvider, localeProvider, appUpdate, _) =>
+          MaterialApp(
+            onGenerateTitle: (context) =>
+                AppLocalizations.of(context)!.appTitle,
+            debugShowCheckedModeBanner: false,
+            locale: localeProvider.locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
 
-                theme: LumiLivreTheme.lightTheme,
-                darkTheme: LumiLivreTheme.darkTheme,
-                themeMode: themeProvider.currentTheme,
+            theme: LumiLivreTheme.lightTheme,
+            darkTheme: LumiLivreTheme.darkTheme,
+            themeMode: themeProvider.currentTheme,
 
-                // A faixa de estado da API morava dentro do `MainNavigator`, ou
-                // seja: só quem já tinha entrado ficava sabendo que o servidor
-                // estava acordando. Quem abre o app pela primeira vez com a
-                // instância hibernando via o toast genérico de erro de conexão e
-                // concluía que o app não funciona — no exato momento em que
-                // bastava esperar.
-                //
-                // Aqui ela cobre tudo: o splash, o gate de versão, o login e o
-                // app inteiro depois dele. Fica em `builder` e não em volta do
-                // `home` porque o login também é rota **empilhada** (o convidado
-                // que toca em "Entrar"), e o `builder` é o único ponto acima do
-                // Navigator — a faixa continua na tela seja qual for a rota, sem
-                // existir duas vezes na árvore.
-                builder: (context, child) =>
-                    OfflineBanner(child: child ?? const SizedBox.shrink()),
+            // A faixa de estado da API morava dentro do `MainNavigator`, ou
+            // seja: só quem já tinha entrado ficava sabendo que o servidor
+            // estava acordando. Quem abre o app pela primeira vez com a
+            // instância hibernando via o toast genérico de erro de conexão e
+            // concluía que o app não funciona — no exato momento em que
+            // bastava esperar.
+            //
+            // Aqui ela cobre tudo: o splash, o gate de versão, o login e o
+            // app inteiro depois dele. Fica em `builder` e não em volta do
+            // `home` porque o login também é rota **empilhada** (o convidado
+            // que toca em "Entrar"), e o `builder` é o único ponto acima do
+            // Navigator — a faixa continua na tela seja qual for a rota, sem
+            // existir duas vezes na árvore.
+            builder: (context, child) =>
+                OfflineBanner(child: child ?? const SizedBox.shrink()),
 
-                // O gate de versão precede a autenticação: enquanto a
-                // checagem ou o auto-login não terminam, mostramos o loader; se
-                // bloqueado, a tela de atualização impede o acesso.
-                home: (!auth.authAttempted || !appUpdate.checked)
-                    ? const Scaffold(
-                        body: Center(child: CircularProgressIndicator()),
-                      )
-                    : appUpdate.isBlocked
-                    ? ForceUpdateScreen(info: appUpdate.info)
-                    : auth.isAuthenticated || auth.isGuest
-                    ? const MainNavigator()
-                    : const LoginScreen(),
-              ),
+            // O gate de versão precede a autenticação: enquanto a
+            // checagem ou o auto-login não terminam, mostramos o loader; se
+            // bloqueado, a tela de atualização impede o acesso.
+            home: (!auth.authAttempted || !appUpdate.checked)
+                ? const Scaffold(
+                    body: Center(child: CircularProgressIndicator()),
+                  )
+                : appUpdate.isBlocked
+                ? ForceUpdateScreen(info: appUpdate.info)
+                : auth.isAuthenticated || auth.isGuest
+                ? const MainNavigator()
+                : const LoginScreen(),
+          ),
     );
   }
 }
