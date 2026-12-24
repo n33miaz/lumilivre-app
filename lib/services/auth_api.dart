@@ -56,7 +56,7 @@ class AuthApi {
   /// request do app leva credencial revogada e o usuário é deslogado no segundo
   /// seguinte a ter trocado a senha com sucesso.
   Future<String?> changePassword(
-    String matricula,
+    String? matricula,
     String currentPassword,
     String newPassword,
     String token,
@@ -69,7 +69,7 @@ class AuthApi {
             url,
             headers: await RequestContext.jsonHeaders(token: token),
             body: jsonEncode({
-              'registrationNumber': matricula,
+              'registrationNumber': ?matricula,
               'currentPassword': currentPassword,
               'newPassword': newPassword,
             }),

@@ -12,6 +12,7 @@ import 'package:lumilivre/utils/incremental_pager.dart';
 import 'package:lumilivre/widgets/app_toast.dart';
 import 'package:lumilivre/widgets/loan_card.dart';
 import 'package:lumilivre/providers/auth.dart';
+import 'package:lumilivre/providers/guest_access.dart';
 import 'package:lumilivre/utils/constants.dart';
 
 class LoansTab extends StatefulWidget {
@@ -575,6 +576,9 @@ class _LoansListSimple extends StatelessWidget {
     final theme = Theme.of(context);
 
     if (loans.isEmpty) {
+      // Empréstimo é do leitor: sem um vinculado, atualizar não traria nada.
+      final access = GuestAccess.of(context);
+      final readersOnly = access.isAuthenticated && !access.hasReader;
       // Mesmo par de tons dos outros estados vazios do app (mural, categoria):
       // ícone em 50% do texto secundário, frase no texto secundário.
       return Center(
@@ -588,10 +592,15 @@ class _LoansListSimple extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              isHistory ? l10n.loansHistoryEmpty : l10n.loansActiveEmpty,
+              readersOnly
+                  ? l10n.loanButtonReadersOnly
+                  : isHistory
+                  ? l10n.loansHistoryEmpty
+                  : l10n.loansActiveEmpty,
               style: TextStyle(color: theme.hintColor),
             ),
-            TextButton(onPressed: onRetry, child: Text(l10n.refreshAction)),
+            if (!readersOnly)
+              TextButton(onPressed: onRetry, child: Text(l10n.refreshAction)),
           ],
         ),
       );

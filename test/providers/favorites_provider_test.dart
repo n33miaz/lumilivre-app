@@ -112,7 +112,7 @@ void main() {
 
   LoginResponse reader({
     String token = 'jwt-leitor',
-    String matricula = '2024001',
+    String? matricula = '2024001',
   }) => LoginResponse(
     id: '7',
     email: 'leitor@escola.com',
@@ -222,12 +222,7 @@ void main() {
       api.pages[0] = pageOf([bookA]);
 
       provider.syncWithAuth(
-        _FakeAuth(
-          session: LoginResponse.fromJson({
-            ...reader().toJson(),
-            'readerRegistrationNumber': registrationNumber,
-          }),
-        ),
+        _FakeAuth(session: reader(matricula: registrationNumber)),
       );
       await pumpEventQueue();
 

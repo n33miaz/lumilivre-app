@@ -144,10 +144,56 @@ void main() {
         );
         await settle(tester);
 
-        expect(find.text(l10n.loansActiveEmpty), findsOneWidget);
+        expect(find.text(l10n.loanButtonReadersOnly), findsOneWidget);
+        expect(find.text(l10n.loansActiveEmpty), findsNothing);
+        expect(find.text(l10n.refreshAction), findsNothing);
+
+        await tester.tap(find.text(l10n.loansTabHistory));
+        await settle(tester);
+
+        expect(find.text(l10n.loanButtonReadersOnly), findsOneWidget);
+        expect(find.text(l10n.loansHistoryEmpty), findsNothing);
         expect(log.where((entry) => entry.contains('/loan')), isEmpty);
       });
+
+      testWidgets('conta sem leitor ($name) troca a senha sem matricula', (
+        tester,
+      ) async {
+        await signIn(registrationNumber: registrationNumber);
+        Object? body;
+        mockApi((request) async {
+          body = jsonDecode(request.body);
+          return http.Response('', 204);
+        });
+
+        await auth.changePassword('atual', 'nova');
+
+        expect(body, {'currentPassword': 'atual', 'newPassword': 'nova'});
+      });
     }
+
+    testWidgets('leitor sem emprestimos mantem os textos de lista vazia', (
+      tester,
+    ) async {
+      await signIn();
+      _serve(() => _json([]));
+      await tester.pumpWidget(
+        sessionApp(
+          auth: auth,
+          home: const Scaffold(body: LoansTab()),
+        ),
+      );
+      await settle(tester);
+
+      expect(find.text(l10n.loansActiveEmpty), findsOneWidget);
+      expect(find.text(l10n.loanButtonReadersOnly), findsNothing);
+
+      await tester.tap(find.text(l10n.loansTabHistory));
+      await settle(tester);
+
+      expect(find.text(l10n.loansHistoryEmpty), findsOneWidget);
+      expect(find.text(l10n.loanButtonReadersOnly), findsNothing);
+    });
 
     testWidgets('historico vazio nao esconde falha das solicitacoes', (
       tester,
