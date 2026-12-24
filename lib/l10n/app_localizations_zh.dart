@@ -512,6 +512,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loanButtonGuest => '登录后申请借阅';
 
   @override
+  String get loanButtonReadersOnly => '仅限读者账户';
+
+  @override
   String get loanButtonNoCopies => '未登记任何复本';
 
   @override

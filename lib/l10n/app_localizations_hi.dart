@@ -537,6 +537,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get loanButtonGuest => 'अनुरोध के लिए लॉग इन करें';
 
   @override
+  String get loanButtonReadersOnly => 'केवल पाठक खातों के लिए';
+
+  @override
   String get loanButtonNoCopies => 'कोई प्रति दर्ज नहीं';
 
   @override

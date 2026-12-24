@@ -37,6 +37,9 @@ enum LoanStatus {
   active,
   overdue,
   guest,
+
+  /// Conta com sessão e sem leitor vinculado: bibliotecário, administrador.
+  readersOnly,
   limitReached,
 }
 
@@ -121,15 +124,20 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
       });
       if (isGuest) return;
 
-      final registrationNumber = user.readerRegistrationNumber!;
-      final token = user.token;
-
       // O coração precisa da resposta do servidor: `interests/mine` é a única
       // rota que diz se este livro está marcado, e um coração vazio por lista
       // não carregada seria estado falso na direção que ninguém percebe.
       unawaited(
         Provider.of<FavoritesProvider>(context, listen: false).ensureLoaded(),
       );
+
+      // Empréstimo é do leitor: sem matrícula não há o que consultar nem pedir.
+      final registrationNumber = user.readerRegistrationNumber;
+      if (registrationNumber == null) {
+        setState(() => _status = LoanStatus.readersOnly);
+        return;
+      }
+      final token = user.token;
 
       // O cadastro do leitor era buscado aqui só para checar penalidade. Saiu
       // junto com o estado do botão: uma requisição menos por ficha de livro, e
@@ -844,6 +852,12 @@ class _BorrowButton extends StatelessWidget {
         textColor = scheme.onSurfaceVariant;
         text = l10n.loanButtonNoCopies;
         iconPath = 'assets/icons/cancel.svg';
+        break;
+
+      case LoanStatus.readersOnly:
+        backgroundColor = scheme.surfaceContainerHighest;
+        textColor = scheme.onSurfaceVariant;
+        text = l10n.loanButtonReadersOnly;
         break;
 
       case LoanStatus.limitReached:

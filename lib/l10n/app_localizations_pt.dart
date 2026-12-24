@@ -544,6 +544,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get loanButtonGuest => 'FAÇA LOGIN PARA SOLICITAR';
 
   @override
+  String get loanButtonReadersOnly => 'SÓ PARA CONTAS DE LEITOR';
+
+  @override
   String get loanButtonNoCopies => 'SEM EXEMPLARES CADASTRADOS';
 
   @override

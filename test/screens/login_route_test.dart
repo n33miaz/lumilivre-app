@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -11,6 +14,9 @@ import 'package:lumilivre/providers/auth.dart';
 import 'package:lumilivre/providers/settings.dart';
 import 'package:lumilivre/providers/theme.dart';
 import 'package:lumilivre/screens/auth/login.dart';
+import 'package:lumilivre/services/api.dart';
+
+import '../helpers/session_harness.dart';
 
 const _testLocale = Locale('pt', 'BR');
 
@@ -93,6 +99,54 @@ void main() {
 
     expect(find.byType(LoginScreen), findsNothing);
     expect(find.text('abrir login'), findsOneWidget);
+  });
+
+  // Voltar deixa o login montado durante a animação de saída: a resposta que
+  // chega nesse intervalo não pode fechar a página que está embaixo dele.
+  testWidgets('entrar com o login ja fechado mantem a pagina', (tester) async {
+    addTearDown(() => ApiService().transport = null);
+    final auth = AuthProvider()..loginAsGuest();
+    final login = Completer<http.Response>();
+    mockApi((_) => login.future);
+
+    await tester.pumpWidget(_appWith(auth));
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('ficha do livro')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), '2025001');
+    await tester.enterText(fields.at(1), 'senha');
+    await tester.tap(find.text(l10n.loginSubmit));
+    await tester.pump();
+
+    navigator.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(find.byType(LoginScreen), findsOneWidget);
+    login.complete(
+      http.Response(
+        '{"id":"7","email":"leitor@escola.com","role":"READER",'
+        '"readerRegistrationNumber":"2025001","token":"$sessionToken"}',
+        200,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(auth.sessionToken, sessionToken);
+    expect(find.byType(LoginScreen), findsNothing);
+    expect(find.text('ficha do livro'), findsOneWidget);
   });
 
   testWidgets('sem modo convidado a tela nao oferece entrada de visitante', (

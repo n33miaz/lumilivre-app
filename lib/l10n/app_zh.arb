@@ -215,6 +215,7 @@
   "bookGenresLabel": "分类",
   "bookSynopsisLabel": "简介",
   "loanButtonGuest": "登录后申请借阅",
+  "loanButtonReadersOnly": "仅限读者账户",
   "loanButtonNoCopies": "未登记任何复本",
   "loanButtonLimitReached": "已达借阅上限",
   "loanButtonRequest": "申请借阅",

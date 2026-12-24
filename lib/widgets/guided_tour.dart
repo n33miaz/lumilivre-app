@@ -88,10 +88,9 @@ class _GuidedTourDialogState extends State<_GuidedTourDialog> {
     }
     await auth.completeTour();
 
-    // Se a API recusou a sessão, `expireSession` já fechou o tour, que continua
-    // montado durante a animação de saída: outro `pop` aqui levaria a página.
-    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-      Navigator.of(context).pop();
+    // Se a API recusou a sessão, `expireSession` já fechou o tour.
+    if (mounted) {
+      popIfCurrent(context);
     }
   }
 

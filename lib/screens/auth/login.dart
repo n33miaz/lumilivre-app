@@ -11,6 +11,7 @@ import 'package:lumilivre/providers/guest_access.dart';
 import 'package:lumilivre/providers/theme.dart';
 import 'package:lumilivre/services/api_error.dart';
 import 'package:lumilivre/services/api_health.dart';
+import 'package:lumilivre/widgets/app_modal.dart';
 import 'package:lumilivre/widgets/app_toast.dart';
 import 'package:lumilivre/widgets/section_rule.dart';
 
@@ -80,9 +81,8 @@ class _LoginScreenState extends State<LoginScreen>
   /// ela se fechava no primeiro frame e todo botão "Entrar" do modo convidado
   /// ficava inerte. Agora quem fecha é a ação concluída, não o estado.
   void _dismissIfPushed() {
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) {
-      navigator.pop();
+    if (Navigator.of(context).canPop()) {
+      popIfCurrent(context);
     }
   }
 

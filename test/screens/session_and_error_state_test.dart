@@ -58,8 +58,11 @@ void main() {
 
   setUpAll(() async => l10n = await AppLocalizations.delegate.load(testLocale));
 
-  Future<void> signIn({bool isInitialPassword = false}) async {
-    mockSavedSession(isInitialPassword: isInitialPassword);
+  Future<void> signIn({
+    bool isInitialPassword = false,
+    bool isReader = true,
+  }) async {
+    mockSavedSession(isInitialPassword: isInitialPassword, isReader: isReader);
     auth = AuthProvider();
     await auth.tryAutoLogin();
   }
@@ -283,6 +286,31 @@ void main() {
       await settle(tester);
 
       expect(find.text(l10n.loanButtonRequest), findsOneWidget);
+    });
+
+    testWidgets('conta sem leitor ve que solicitar nao vale para ela', (
+      tester,
+    ) async {
+      await signIn(isReader: false);
+      final log = <String>[];
+      _serve(() => _json([]), log: log);
+      await tester.pumpWidget(
+        sessionApp(
+          auth: auth,
+          home: BookDetailsScreen(book: book),
+        ),
+      );
+      await settle(tester);
+
+      expect(find.text('Duna'), findsOneWidget);
+      expect(find.text(l10n.connectionErrorMessage), findsNothing);
+      expect(find.text(l10n.retryAction), findsNothing);
+      expect(find.text(l10n.loanButtonReadersOnly), findsOneWidget);
+
+      await tester.tap(find.text(l10n.loanButtonReadersOnly));
+      await settle(tester);
+
+      expect(log.where((entry) => entry.contains('/loan')), isEmpty);
     });
 
     testWidgets('401 nos emprestimos mantem o livro e convida ao login', (
@@ -727,6 +755,62 @@ void main() {
 
       expect(auth.sessionToken, 'jwt-outro');
       expect(find.text(l10n.passwordChangedMessage), findsNothing);
+    });
+
+    // O diálogo segue montado durante a animação de saída: a resposta que chega
+    // nesse intervalo não pode fechar a página que está embaixo dele.
+    testWidgets('trocar a senha com o dialogo ja fechado mantem a pagina', (
+      tester,
+    ) async {
+      await signIn();
+      final change = Completer<http.Response>();
+      mockApi((_) => change.future);
+      await tester.pumpWidget(
+        sessionApp(
+          auth: auth,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (context) => Scaffold(
+                    body: Center(
+                      child: TextButton(
+                        onPressed: () => showAppDialog<bool>(
+                          context: context,
+                          builder: (_) => const ChangePasswordDialog(),
+                        ),
+                        child: const Text('trocar'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              child: const Text('abrir'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('abrir'));
+      await settle(tester);
+      await tester.tap(find.text('trocar'));
+      await settle(tester);
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'senha-atual');
+      await tester.enterText(fields.at(1), 'senha-nova');
+      await tester.enterText(fields.at(2), 'senha-nova');
+      await tester.tap(find.text(l10n.saveAction));
+      await tester.pump();
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(find.byType(ChangePasswordDialog), findsOneWidget);
+      change.complete(http.Response('{"token":"jwt-novo"}', 200));
+      await settle(tester);
+
+      expect(auth.sessionToken, 'jwt-novo');
+      expect(find.byType(ChangePasswordDialog), findsNothing);
+      expect(find.text('trocar'), findsOneWidget);
     });
 
     for (final skip in [false, true]) {

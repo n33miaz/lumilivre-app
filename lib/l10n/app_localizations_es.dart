@@ -544,6 +544,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get loanButtonGuest => 'INICIA SESIÓN PARA SOLICITAR';
 
   @override
+  String get loanButtonReadersOnly => 'SOLO CUENTAS DE LECTOR';
+
+  @override
   String get loanButtonNoCopies => 'SIN EJEMPLARES REGISTRADOS';
 
   @override
