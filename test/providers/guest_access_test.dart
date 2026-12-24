@@ -27,14 +27,17 @@ LibrarySettings _settings({
 GuestAccess _guest({LibrarySettings? settings}) => GuestAccess(
   isGuest: true,
   isAuthenticated: false,
+  hasReader: false,
   settings: settings ?? _settings(),
 );
 
-GuestAccess _reader({LibrarySettings? settings}) => GuestAccess(
-  isGuest: false,
-  isAuthenticated: true,
-  settings: settings ?? _settings(),
-);
+GuestAccess _reader({LibrarySettings? settings, bool hasReader = true}) =>
+    GuestAccess(
+      isGuest: false,
+      isAuthenticated: true,
+      hasReader: hasReader,
+      settings: settings ?? _settings(),
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -114,6 +117,14 @@ void main() {
       expect(access.canReadContents, isFalse);
       expect(access.canEditAvatar, isFalse);
     });
+  });
+
+  test('conta sem leitor vinculado nao troca a foto', () {
+    final access = _reader(hasReader: false);
+
+    expect(access.canEditAvatar, isFalse);
+    expect(access.canLikeBooks, isTrue);
+    expect(access.canManageAccount, isTrue);
   });
 
   group('GuestAccess com convidado desligado pela biblioteca', () {

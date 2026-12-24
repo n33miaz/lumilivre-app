@@ -27,11 +27,17 @@ class LoginResponse {
       id: json["id"]?.toString() ?? '',
       email: json["email"],
       role: json["role"],
+      // Vazio é o mesmo que ausente: conta sem leitor vinculado.
       readerRegistrationNumber:
-          json["readerRegistrationNumber"] ??
-          json["registrationNumber"] ??
-          json["matriculaAluno"] ??
-          json["studentRegistrationNumber"],
+          [
+            json["readerRegistrationNumber"],
+            json["registrationNumber"],
+            json["matriculaAluno"],
+            json["studentRegistrationNumber"],
+          ].cast<String?>().firstWhere(
+            (value) => value?.trim().isNotEmpty ?? false,
+            orElse: () => null,
+          ),
       token: json["token"],
       isInitialPassword:
           json["initialPasswordChange"] ?? json["isInitialPassword"] ?? false,

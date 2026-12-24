@@ -209,6 +209,10 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
   /// dialog: é resultado de ação, o usuário não precisa confirmar nada.
   Future<void> _handleLoanRequest() async {
     final auth = Provider.of<AuthProvider>(context, listen: false);
+    final user = auth.user;
+    final registrationNumber = user?.readerRegistrationNumber;
+    if (user == null || registrationNumber == null) return;
+
     final l10n = AppLocalizations.of(context)!;
     final toast = AppToast.of(context);
 
@@ -217,9 +221,9 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
 
     try {
       await _apiService.requestLoanByBookId(
-        auth.user!.readerRegistrationNumber!,
+        registrationNumber,
         widget.book.id,
-        auth.user!.token,
+        user.token,
       );
 
       await _load();

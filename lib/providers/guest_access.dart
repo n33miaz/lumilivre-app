@@ -17,11 +17,15 @@ class GuestAccess {
   const GuestAccess({
     required this.isGuest,
     required this.isAuthenticated,
+    required this.hasReader,
     required LibrarySettings settings,
   }) : _settings = settings;
 
   final bool isGuest;
   final bool isAuthenticated;
+
+  /// A conta tem leitor vinculado. A da equipe da biblioteca não tem.
+  final bool hasReader;
   final LibrarySettings _settings;
 
   /// Lê os dois providers de que a política depende, e faz quem chamar
@@ -37,6 +41,7 @@ class GuestAccess {
   }) => GuestAccess(
     isGuest: auth.isGuest,
     isAuthenticated: auth.isAuthenticated,
+    hasReader: auth.user?.readerRegistrationNumber != null,
     settings: settings.settings,
   );
 
@@ -74,5 +79,7 @@ class GuestAccess {
   /// Trocar senha, sair da conta e biometria só existem com conta.
   bool get canManageAccount => isAuthenticated;
 
-  bool get canEditAvatar => isAuthenticated && _settings.readerCanEditAvatar;
+  /// A foto é do cadastro do leitor.
+  bool get canEditAvatar =>
+      isAuthenticated && hasReader && _settings.readerCanEditAvatar;
 }

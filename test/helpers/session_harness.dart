@@ -1,6 +1,8 @@
 /// Sessão gravada e rede falsa para testes que passam pelo `ApiService`.
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -19,17 +21,18 @@ import 'package:lumilivre/services/auth_storage.dart';
 const testLocale = Locale('pt', 'BR');
 const sessionToken = 'jwt-atual';
 
-/// Grava uma sessão, como o app encontraria ao abrir: de leitor ou, com
-/// [isReader] falso, de bibliotecário sem leitor vinculado.
-void mockSavedSession({bool isInitialPassword = false, bool isReader = true}) {
-  final account = isReader
-      ? '"role":"READER","readerRegistrationNumber":"2025001"'
-      : '"role":"LIBRARIAN","readerRegistrationNumber":null';
+/// Grava uma sessão, como o app encontraria ao abrir. Conta sem leitor vinculado
+/// tem [registrationNumber] nulo ou vazio.
+void mockSavedSession({
+  bool isInitialPassword = false,
+  String? registrationNumber = '2025001',
+}) {
   SharedPreferences.setMockInitialValues({});
   FlutterSecureStorage.setMockInitialValues({
     AuthStorage.authTokenKey: sessionToken,
     AuthStorage.userDataKey:
-        '{"id":"7","email":"leitor@escola.com",$account,'
+        '{"id":"7","email":"leitor@escola.com","role":"READER",'
+        '"readerRegistrationNumber":${jsonEncode(registrationNumber)},'
         '"token":"$sessionToken",'
         '"isInitialPassword":$isInitialPassword}',
   });
