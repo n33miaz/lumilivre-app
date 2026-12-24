@@ -78,7 +78,46 @@ void main() {
 
       expect(provider.unseenCount, 0);
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('mural_last_seen_v1_7'), agora.toIso8601String());
+      expect(
+        prefs.getString('mural_last_seen_v1_7'),
+        agora.toUtc().toIso8601String(),
+      );
+    });
+
+    /// Sem o `Z`, o texto salvo é relido como hora local: se o fuso do aparelho
+    /// mudar, vira outro instante e o que já foi lido reacende o selo.
+    test('o marcador e gravado em UTC e continua valendo', () async {
+      final instante = DateTime.utc(2026, 3, 10, 1);
+      SharedPreferences.setMockInitialValues({
+        _feedCacheKey: _feed([instante]),
+      });
+      final auth = await _session('7');
+      await (await _loadedProvider(auth)).markSeen();
+
+      final prefs = await SharedPreferences.getInstance();
+      final salvo = prefs.getString('mural_last_seen_v1_7')!;
+      expect(salvo, endsWith('Z'));
+      expect(DateTime.parse(salvo).isAtSameMomentAs(instante), isTrue);
+
+      final reaberto = await _loadedProvider(auth);
+      expect(reaberto.items, hasLength(1));
+      expect(reaberto.unseenCount, 0);
+    });
+
+    test('marcador de versao anterior, com ou sem Z, ainda e lido', () async {
+      for (final salvo in [
+        ontem.toIso8601String(),
+        ontem.toUtc().toIso8601String(),
+      ]) {
+        SharedPreferences.setMockInitialValues({
+          'mural_last_seen_v1_7': salvo,
+          _feedCacheKey: _feed([anteontem, ontem, agora]),
+        });
+
+        final provider = await _loadedProvider(await _session('7'));
+
+        expect(provider.unseenCount, 1, reason: salvo);
+      }
     });
 
     /// O ponto do marcador ser persistido: abrir o app de novo não pode
