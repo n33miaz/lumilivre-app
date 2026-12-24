@@ -19,14 +19,18 @@ import 'package:lumilivre/services/auth_storage.dart';
 const testLocale = Locale('pt', 'BR');
 const sessionToken = 'jwt-atual';
 
-/// Grava uma sessão de leitor, como o app encontraria ao abrir.
-void mockSavedSession({bool isInitialPassword = false}) {
+/// Grava uma sessão, como o app encontraria ao abrir: de leitor ou, com
+/// [isReader] falso, de bibliotecário sem leitor vinculado.
+void mockSavedSession({bool isInitialPassword = false, bool isReader = true}) {
+  final account = isReader
+      ? '"role":"READER","readerRegistrationNumber":"2025001"'
+      : '"role":"LIBRARIAN","readerRegistrationNumber":null';
   SharedPreferences.setMockInitialValues({});
   FlutterSecureStorage.setMockInitialValues({
     AuthStorage.authTokenKey: sessionToken,
     AuthStorage.userDataKey:
-        '{"id":"7","email":"leitor@escola.com","role":"READER",'
-        '"readerRegistrationNumber":"2025001","token":"$sessionToken",'
+        '{"id":"7","email":"leitor@escola.com",$account,'
+        '"token":"$sessionToken",'
         '"isInitialPassword":$isInitialPassword}',
   });
 }

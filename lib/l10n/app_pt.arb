@@ -215,6 +215,7 @@
   "bookGenresLabel": "Gêneros",
   "bookSynopsisLabel": "Sinopse",
   "loanButtonGuest": "FAÇA LOGIN PARA SOLICITAR",
+  "loanButtonReadersOnly": "SÓ PARA CONTAS DE LEITOR",
   "loanButtonNoCopies": "SEM EXEMPLARES CADASTRADOS",
   "loanButtonLimitReached": "LIMITE DE EMPRÉSTIMOS ATINGIDO",
   "loanButtonRequest": "SOLICITAR EMPRÉSTIMO",

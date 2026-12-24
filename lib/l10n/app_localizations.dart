@@ -1058,6 +1058,12 @@ abstract class AppLocalizations {
   /// **'FAÇA LOGIN PARA SOLICITAR'**
   String get loanButtonGuest;
 
+  /// No description provided for @loanButtonReadersOnly.
+  ///
+  /// In pt, this message translates to:
+  /// **'SÓ PARA CONTAS DE LEITOR'**
+  String get loanButtonReadersOnly;
+
   /// No description provided for @loanButtonNoCopies.
   ///
   /// In pt, this message translates to:

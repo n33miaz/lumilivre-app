@@ -215,6 +215,7 @@
   "bookGenresLabel": "श्रेणियाँ",
   "bookSynopsisLabel": "सारांश",
   "loanButtonGuest": "अनुरोध के लिए लॉग इन करें",
+  "loanButtonReadersOnly": "केवल पाठक खातों के लिए",
   "loanButtonNoCopies": "कोई प्रति दर्ज नहीं",
   "loanButtonLimitReached": "ऋण की सीमा पूरी",
   "loanButtonRequest": "ऋण का अनुरोध करें",

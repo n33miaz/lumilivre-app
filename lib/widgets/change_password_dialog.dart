@@ -5,6 +5,7 @@ import 'package:lumilivre/l10n/app_localizations.dart';
 import 'package:lumilivre/providers/auth.dart';
 import 'package:lumilivre/services/api.dart';
 import 'package:lumilivre/utils/constants.dart';
+import 'package:lumilivre/widgets/app_modal.dart';
 import 'package:lumilivre/widgets/app_toast.dart';
 
 class ChangePasswordDialog extends StatefulWidget {
@@ -55,7 +56,7 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
         // Devolve `true` para quem abriu poder retomar o que a senha pendente
         // barrou — é o caso do coração da ficha, que a API recusa até a troca.
         // Cancelar e fechar pela barreira continuam devolvendo `null`.
-        Navigator.of(context).pop(true);
+        popIfCurrent(context, true);
       }
     } catch (e) {
       // Sem sessão, o diálogo já está fechando e o motivo já foi dito.

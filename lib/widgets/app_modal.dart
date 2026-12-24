@@ -48,6 +48,17 @@ Future<T?> showAppSheet<T>({
   );
 }
 
+/// Fecha a rota de [context] só se ela ainda for a que está na frente.
+///
+/// Uma rota já fechada continua montada durante a animação de saída, então
+/// `mounted` sozinho não basta depois de um `await`: o `pop` levaria a página
+/// que está embaixo.
+void popIfCurrent<T>(BuildContext context, [T? result]) {
+  if (ModalRoute.of(context)?.isCurrent ?? false) {
+    Navigator.of(context).pop(result);
+  }
+}
+
 /// Título de um bottom sheet.
 ///
 /// Lê a tipografia do título de diálogo de propósito: diálogo e sheet são a

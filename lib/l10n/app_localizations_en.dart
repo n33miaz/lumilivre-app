@@ -538,6 +538,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loanButtonGuest => 'SIGN IN TO REQUEST';
 
   @override
+  String get loanButtonReadersOnly => 'READER ACCOUNTS ONLY';
+
+  @override
   String get loanButtonNoCopies => 'NO COPIES REGISTERED';
 
   @override
