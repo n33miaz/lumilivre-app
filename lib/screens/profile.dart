@@ -101,7 +101,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     if (!rankingEnabled) {
       _myRankPosition = null;
     } else {
-      _loadRankFromAuth();
+      _fetchMyRank();
     }
   }
 
@@ -121,16 +121,14 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   void _loadHeaderData() async {
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    if (!authProvider.isAuthenticated ||
-        authProvider.user?.readerRegistrationNumber == null) {
-      return;
-    }
+    final user = Provider.of<AuthProvider>(context, listen: false).user;
+    final registrationNumber = user?.readerRegistrationNumber;
+    if (user == null || registrationNumber == null) return;
 
-    final registrationNumber = authProvider.user!.readerRegistrationNumber!;
-    final token = authProvider.user!.token;
-
-    final data = await _apiService.getReaderData(registrationNumber, token);
+    final data = await _apiService.getReaderData(
+      registrationNumber,
+      user.token,
+    );
 
     if (mounted && data != null) {
       setState(() {
@@ -143,24 +141,17 @@ class _ProfileScreenState extends State<ProfileScreen>
     if (!mounted) return;
     final settings = Provider.of<SettingsProvider>(context, listen: false);
     if (settings.showRanking) {
-      _fetchMyRank(registrationNumber, token);
+      _fetchMyRank();
     }
   }
 
-  void _loadRankFromAuth() {
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final registrationNumber = authProvider.user?.readerRegistrationNumber;
+  Future<void> _fetchMyRank() async {
+    final user = Provider.of<AuthProvider>(context, listen: false).user;
+    final registrationNumber = user?.readerRegistrationNumber;
+    if (user == null || registrationNumber == null) return;
 
-    if (!authProvider.isAuthenticated || registrationNumber == null) {
-      return;
-    }
-
-    _fetchMyRank(registrationNumber, authProvider.user!.token);
-  }
-
-  Future<void> _fetchMyRank(String registrationNumber, String token) async {
     try {
-      final ranking = await _apiService.getRanking(token: token, top: 100);
+      final ranking = await _apiService.getRanking(token: user.token, top: 100);
       final index = ranking.indexWhere(
         (r) => r.registrationNumber == registrationNumber,
       );
@@ -178,13 +169,16 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   Future<void> _pickAndUploadImage() async {
-    final settings = Provider.of<SettingsProvider>(context, listen: false);
-    if (!settings.canEditAvatar) return;
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final access = GuestAccess.resolve(
+      auth: auth,
+      settings: Provider.of<SettingsProvider>(context, listen: false),
+    );
+    if (!access.canEditAvatar) return;
 
     final ImagePicker picker = ImagePicker();
     final l10n = AppLocalizations.of(context)!;
     final toast = AppToast.of(context);
-    final auth = Provider.of<AuthProvider>(context, listen: false);
 
     // Abrir a galeria e ler a foto também falham (permissão negada, arquivo
     // ilegível): para o leitor é o mesmo erro do envio recusado.
@@ -197,12 +191,14 @@ class _ProfileScreenState extends State<ProfileScreen>
         imageQuality: _avatarImageQuality,
       );
       final user = auth.user;
-      if (image == null || user == null || !mounted) return;
+      final registrationNumber = user?.readerRegistrationNumber;
+      if (image == null || user == null || registrationNumber == null) return;
+      if (!mounted) return;
 
       toast.info(l10n.avatarUploading);
 
       success = await _apiService.uploadProfilePicture(
-        user.readerRegistrationNumber!,
+        registrationNumber,
         user.token,
         image.path,
         webBytes: await image.readAsBytes(),

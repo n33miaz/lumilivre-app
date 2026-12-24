@@ -40,6 +40,27 @@ void main() {
         final user = LoginResponse.fromJson(json);
         expect(user.readerRegistrationNumber, isNull);
       });
+
+      for (final key in ['readerRegistrationNumber', 'registrationNumber']) {
+        for (final blank in ['', '  ']) {
+          test('deve ler $key "$blank" como conta sem leitor', () {
+            final json =
+                Map<String, dynamic>.from(UserFixtures.validLoginResponse)
+                  ..remove('readerRegistrationNumber')
+                  ..[key] = blank;
+            final user = LoginResponse.fromJson(json);
+            expect(user.readerRegistrationNumber, isNull);
+          });
+        }
+      }
+
+      test('deve usar o outro nome quando o primeiro vem vazio', () {
+        final json = Map<String, dynamic>.from(UserFixtures.validLoginResponse)
+          ..['readerRegistrationNumber'] = ''
+          ..['registrationNumber'] = '2025001';
+        final user = LoginResponse.fromJson(json);
+        expect(user.readerRegistrationNumber, '2025001');
+      });
     });
 
     group('toJson', () {

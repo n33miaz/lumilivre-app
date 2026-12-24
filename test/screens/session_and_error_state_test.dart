@@ -41,6 +41,9 @@ void _serve(http.Response Function() loans, {List<String>? log}) {
   });
 }
 
+/// Como a API e a sessão guardada dizem que a conta não tem leitor vinculado.
+const _withoutReader = [('nulo', null), ('vazio', '')];
+
 Never _timeout() => throw TimeoutException('sem resposta');
 
 Map<String, Object?> _loan(String title, {String status = 'ACTIVE'}) => {
@@ -60,9 +63,12 @@ void main() {
 
   Future<void> signIn({
     bool isInitialPassword = false,
-    bool isReader = true,
+    String? registrationNumber = '2025001',
   }) async {
-    mockSavedSession(isInitialPassword: isInitialPassword, isReader: isReader);
+    mockSavedSession(
+      isInitialPassword: isInitialPassword,
+      registrationNumber: registrationNumber,
+    );
     auth = AuthProvider();
     await auth.tryAutoLogin();
   }
@@ -122,6 +128,26 @@ void main() {
       expect(find.text(l10n.connectionErrorMessage), findsNothing);
       expect(find.text(l10n.loansActiveEmpty), findsOneWidget);
     });
+
+    for (final (name, registrationNumber) in _withoutReader) {
+      testWidgets('conta sem leitor ($name) nao consulta emprestimos', (
+        tester,
+      ) async {
+        await signIn(registrationNumber: registrationNumber);
+        final log = <String>[];
+        _serve(_timeout, log: log);
+        await tester.pumpWidget(
+          sessionApp(
+            auth: auth,
+            home: const Scaffold(body: LoansTab()),
+          ),
+        );
+        await settle(tester);
+
+        expect(find.text(l10n.loansActiveEmpty), findsOneWidget);
+        expect(log.where((entry) => entry.contains('/loan')), isEmpty);
+      });
+    }
 
     testWidgets('historico vazio nao esconde falha das solicitacoes', (
       tester,
@@ -288,30 +314,33 @@ void main() {
       expect(find.text(l10n.loanButtonRequest), findsOneWidget);
     });
 
-    testWidgets('conta sem leitor ve que solicitar nao vale para ela', (
-      tester,
-    ) async {
-      await signIn(isReader: false);
-      final log = <String>[];
-      _serve(() => _json([]), log: log);
-      await tester.pumpWidget(
-        sessionApp(
-          auth: auth,
-          home: BookDetailsScreen(book: book),
-        ),
+    for (final (name, registrationNumber) in _withoutReader) {
+      testWidgets(
+        'conta sem leitor ($name) ve que solicitar nao vale para ela',
+        (tester) async {
+          await signIn(registrationNumber: registrationNumber);
+          final log = <String>[];
+          _serve(() => _json([]), log: log);
+          await tester.pumpWidget(
+            sessionApp(
+              auth: auth,
+              home: BookDetailsScreen(book: book),
+            ),
+          );
+          await settle(tester);
+
+          expect(find.text('Duna'), findsOneWidget);
+          expect(find.text(l10n.connectionErrorMessage), findsNothing);
+          expect(find.text(l10n.retryAction), findsNothing);
+          expect(find.text(l10n.loanButtonReadersOnly), findsOneWidget);
+
+          await tester.tap(find.text(l10n.loanButtonReadersOnly));
+          await settle(tester);
+
+          expect(log.where((entry) => entry.contains('/loan')), isEmpty);
+        },
       );
-      await settle(tester);
-
-      expect(find.text('Duna'), findsOneWidget);
-      expect(find.text(l10n.connectionErrorMessage), findsNothing);
-      expect(find.text(l10n.retryAction), findsNothing);
-      expect(find.text(l10n.loanButtonReadersOnly), findsOneWidget);
-
-      await tester.tap(find.text(l10n.loanButtonReadersOnly));
-      await settle(tester);
-
-      expect(log.where((entry) => entry.contains('/loan')), isEmpty);
-    });
+    }
 
     testWidgets('401 nos emprestimos mantem o livro e convida ao login', (
       tester,

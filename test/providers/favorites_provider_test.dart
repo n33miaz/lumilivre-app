@@ -213,6 +213,29 @@ void main() {
     });
   });
 
+  for (final (name, registrationNumber) in [
+    ('nulo', null),
+    ('vazio', ''),
+    ('em branco', '  '),
+  ]) {
+    test('conta sem leitor ($name) guarda os curtidos pelo id', () async {
+      api.pages[0] = pageOf([bookA]);
+
+      provider.syncWithAuth(
+        _FakeAuth(
+          session: LoginResponse.fromJson({
+            ...reader().toJson(),
+            'readerRegistrationNumber': registrationNumber,
+          }),
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(provider.isFavorite(bookA.id), isTrue);
+      expect(await api.cachedMine('7'), hasLength(1));
+    });
+  }
+
   group('marcar e desmarcar', () {
     test(
       'pinta o coração antes da resposta e mantém quando confirma',

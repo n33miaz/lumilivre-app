@@ -100,10 +100,40 @@ void main() {
       await pickPhoto(tester, done: () => shows(_successMessage));
     }, () => MockClient((_) async => http.Response('{}', 204)));
 
+    expect(find.byIcon(Icons.edit), findsOneWidget);
     expect(picker.options?.maxWidth, 1024);
     expect(picker.options?.maxHeight, 1024);
     expect(picker.options?.imageQuality, 85);
   });
+
+  // Quem troca a foto com sucesso é o leitor do teste acima, com a configuração
+  // ligada; estes são os casos em que a foto só aparece.
+  for (final (name, registrationNumber, readerCanEditAvatar) in [
+    ('conta sem leitor (nulo)', null, true),
+    ('conta sem leitor (vazio)', '', true),
+    ('leitor com a configuracao desligada', '2025001', false),
+  ]) {
+    testWidgets('$name nao troca a foto', (tester) async {
+      final picker = pickerWith(_jpeg);
+
+      await http.runWithClient(() async {
+        await tester.pumpWidget(
+          await readerApp(
+            home: const ProfileScreen(),
+            registrationNumber: registrationNumber,
+            readerCanEditAvatar: readerCanEditAvatar,
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.byType(CircleAvatar).first);
+        await tester.pump(const Duration(seconds: 1));
+      }, () => MockClient((_) async => http.Response('{}', 204)));
+
+      expect(find.byType(CircleAvatar), findsOneWidget);
+      expect(find.byIcon(Icons.edit), findsNothing);
+      expect(picker.options, isNull);
+    });
+  }
 
   testWidgets('tipo recusado mostra o erro e nao envia nada', (tester) async {
     pickerWith(ascii.encode('GIF89a..'));

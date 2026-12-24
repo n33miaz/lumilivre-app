@@ -109,11 +109,7 @@ class FavoritesProvider with ChangeNotifier {
   /// credencial mudou.
   void syncWithAuth(AuthProvider auth) {
     final token = auth.sessionToken;
-    final account = auth.isAuthenticated
-        ? (auth.user?.readerRegistrationNumber?.isNotEmpty ?? false
-              ? auth.user!.readerRegistrationNumber!
-              : auth.user?.id)
-        : null;
+    final account = auth.user?.readerRegistrationNumber ?? auth.user?.id;
 
     if (token == null || token.isEmpty || account == null || account.isEmpty) {
       if (_token != null || _items.isNotEmpty || _pager != null) {
