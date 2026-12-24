@@ -263,4 +263,15 @@ void main() {
       });
     });
   });
+
+  /// Guarda de regressão do T17: penalidade não é estado de botão. Ela era
+  /// avaliada no cliente a partir do cadastro do leitor, desabilitava o botão
+  /// sem dizer por quê e discordava do servidor quando a restrição vencia.
+  /// Agora quem recusa é a API, e a recusa vira toast.
+  test('não deve existir estado de penalidade', () {
+    expect(
+      LoanStatus.values.map((status) => status.name),
+      isNot(contains('blockedPenalty')),
+    );
+  });
 }

@@ -1,7 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:image_picker/image_picker.dart';
@@ -186,38 +184,40 @@ class _ProfileScreenState extends State<ProfileScreen>
     final ImagePicker picker = ImagePicker();
     final l10n = AppLocalizations.of(context)!;
     final toast = AppToast.of(context);
-    final XFile? image = await picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: _avatarMaxSide,
-      maxHeight: _avatarMaxSide,
-      imageQuality: _avatarImageQuality,
-    );
+    final auth = Provider.of<AuthProvider>(context, listen: false);
 
-    if (image != null) {
-      if (!mounted) return;
-      final auth = Provider.of<AuthProvider>(context, listen: false);
+    // Abrir a galeria e ler a foto também falham (permissão negada, arquivo
+    // ilegível): para o leitor é o mesmo erro do envio recusado.
+    var success = false;
+    try {
+      final XFile? image = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: _avatarMaxSide,
+        maxHeight: _avatarMaxSide,
+        imageQuality: _avatarImageQuality,
+      );
+      final user = auth.user;
+      if (image == null || user == null || !mounted) return;
 
       toast.info(l10n.avatarUploading);
 
-      Uint8List? bytes;
-      if (kIsWeb) {
-        bytes = await image.readAsBytes();
-      }
-
-      final success = await _apiService.uploadProfilePicture(
-        auth.user!.readerRegistrationNumber!,
-        auth.user!.token,
+      success = await _apiService.uploadProfilePicture(
+        user.readerRegistrationNumber!,
+        user.token,
         image.path,
-        webBytes: bytes,
+        webBytes: await image.readAsBytes(),
       );
+    } catch (e) {
+      if (kDebugMode) debugPrint('Erro ao escolher foto: $e');
+    }
 
-      if (!mounted) return;
-      if (success) {
-        _loadHeaderData();
-        toast.success(l10n.avatarUploadSuccess);
-      } else {
-        toast.error(l10n.avatarUploadError);
-      }
+    // Sessão encerrada no meio já tem o próprio aviso, que explica a recusa.
+    if (!mounted || !auth.isAuthenticated) return;
+    if (success) {
+      _loadHeaderData();
+      toast.success(l10n.avatarUploadSuccess);
+    } else {
+      toast.error(l10n.avatarUploadError);
     }
   }
 

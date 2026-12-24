@@ -114,6 +114,8 @@ class _CatalogScreenState extends State<CatalogScreen>
       if (kDebugMode) debugPrint('Erro ao ler cache local: $e');
     }
 
+    if (!mounted) return;
+
     // --- TENTATIVA REMOTA ---
     if (_allCategories.isEmpty) {
       setState(() => _isLoading = true);
