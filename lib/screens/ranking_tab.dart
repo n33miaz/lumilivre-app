@@ -134,6 +134,7 @@ class _RankingScreenState extends State<RankingScreen> {
       return;
     }
     await _fetchRankingData(auth.user!.token);
+    if (!mounted) return;
     setState(() => _isLoading = false);
   }
 

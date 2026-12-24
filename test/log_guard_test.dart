@@ -19,11 +19,7 @@ void main() {
     final files = Directory('lib')
         .listSync(recursive: true)
         .whereType<File>()
-        .where((file) => file.path.endsWith('.dart'))
-        // Clientes gerados pelo openapi-generator: não editamos à mão.
-        .where(
-          (file) => !file.path.replaceAll(r'\', '/').contains('lib/api/gen/'),
-        );
+        .where((file) => file.path.endsWith('.dart'));
 
     for (final file in files) {
       final lines = file.readAsLinesSync();
@@ -60,10 +56,7 @@ void main() {
     final files = Directory('lib')
         .listSync(recursive: true)
         .whereType<File>()
-        .where((file) => file.path.endsWith('.dart'))
-        .where(
-          (file) => !file.path.replaceAll(r'\', '/').contains('lib/api/gen/'),
-        );
+        .where((file) => file.path.endsWith('.dart'));
 
     // `response.body`/`bodyBytes` dentro de um log continua vazando mesmo em
     // debug — e é exatamente o achado que originou esta guarda.
