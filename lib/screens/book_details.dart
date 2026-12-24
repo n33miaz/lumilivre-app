@@ -62,7 +62,17 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
   BookDetails? _details;
   LoanStatus _status = LoanStatus.loading;
   DateTime? _dueDate;
+
+  /// Não deu para saber se o leitor já tem ou já pediu este livro. Enquanto isso
+  /// for verdade o botão de solicitar dá lugar a uma nova tentativa: oferecê-lo
+  /// era o que deixava pedir o mesmo livro duas vezes.
+  bool _loanCheckFailed = false;
+
   bool _isGuest = false;
+
+  /// Conta as cargas da ficha. Uma busca pode esperar minutos pelo servidor, e a
+  /// que ficou para trás não pode responder pelo leitor que entrou depois.
+  int _loadId = 0;
 
   /// Motivo da última falha, não só "deu erro": a tela responde diferente para
   /// falta de sessão e para falta de rede.
@@ -85,13 +95,15 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final user = auth.user;
     final isGuest = !auth.isAuthenticated || user == null;
+    final loadId = ++_loadId;
 
     setState(() {
       _isGuest = isGuest;
       _failure = null;
-      if (_details == null) {
+      if (_details == null || _loanCheckFailed) {
         _status = LoanStatus.loading;
       }
+      _loanCheckFailed = false;
     });
 
     try {
@@ -100,15 +112,14 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
         token: user?.token,
       );
 
-      if (!mounted) return;
+      if (!mounted || loadId != _loadId) return;
 
-      if (isGuest) {
-        setState(() {
-          _details = details;
-          _status = LoanStatus.guest;
-        });
-        return;
-      }
+      // A ficha não espera os empréstimos: só o botão depende deles.
+      setState(() {
+        _details = details;
+        if (isGuest) _status = LoanStatus.guest;
+      });
+      if (isGuest) return;
 
       final registrationNumber = user.readerRegistrationNumber!;
       final token = user.token;
@@ -131,16 +142,14 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
       final loans = results[0];
       final requests = results[1];
 
-      if (mounted) {
+      if (mounted && loadId == _loadId) {
         _calculateStatus(details, loans, requests);
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && loadId == _loadId) {
         setState(() {
-          _failure = ApiException.fromError(e).failure;
-          if (_details != null) {
-            _status = LoanStatus.available;
-          }
+          _failure = ApiException.classify(e).failure;
+          _loanCheckFailed = _details != null;
         });
       }
     }
@@ -149,6 +158,13 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
   /// Abre o login empilhado e recarrega ao voltar: entrar aqui tem que revelar a
   /// ficha do livro que estava na tela, sem o usuário precisar navegar de novo.
   Future<void> _openLogin() async {
+    // O que se sabia dos empréstimos era do leitor anterior: quem entrar agora
+    // espera a própria resposta.
+    setState(() {
+      _status = LoanStatus.loading;
+      _dueDate = null;
+      _loanCheckFailed = false;
+    });
     await Navigator.of(context).push(
       AppPageRoute<void>(context: context, builder: (_) => const LoginScreen()),
     );
@@ -199,14 +215,29 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
       );
 
       await _load();
-      if (mounted) {
+      // Se a sessão caiu ao recarregar, o aviso dela é o que precisa ficar.
+      if (mounted && auth.isAuthenticated) {
         toast.success(l10n.loanRequestSent);
       }
     } catch (e) {
       if (!mounted) return;
 
-      setState(() => _status = previousStatus);
       final failure = ApiException.fromError(e);
+      // Sem resposta, ou com erro do servidor, o pedido pode ter sido aceito: o
+      // botão só volta depois de reler os empréstimos.
+      final mayHaveBeenAccepted =
+          failure.failure == ApiFailure.network ||
+          (failure.statusCode ?? 0) >= 500;
+      if (mayHaveBeenAccepted) {
+        unawaited(_load());
+      } else {
+        setState(() => _status = previousStatus);
+      }
+
+      // Sessão vencida: o aviso já saiu junto com a saída da conta.
+      if (!auth.isAuthenticated) {
+        return;
+      }
 
       // A senha inicial pendente é o único 403 que não é falta de sessão: a saída
       // é trocar a senha, então o aviso diz isso em vez de sugerir novo login.
@@ -582,7 +613,9 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
           ),
           const SizedBox(width: 16),
           Expanded(
-            child: access.canRequestLoan
+            child: access.canRequestLoan && _loanCheckFailed
+                ? _buildLoanCheckFailure(context)
+                : access.canRequestLoan
                 ? _BorrowButton(
                     status: _status,
                     dueDate: _dueDate,
@@ -595,6 +628,26 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildLoanCheckFailure(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return Column(
+      children: [
+        Text(
+          l10n.connectionErrorMessage,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Theme.of(context).hintColor),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: _load,
+          icon: const Icon(Icons.refresh),
+          label: Text(l10n.retryAction),
+        ),
+      ],
     );
   }
 

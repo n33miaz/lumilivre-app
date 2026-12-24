@@ -22,13 +22,10 @@ class BookDetails {
   final String? imagem;
   final List<String> generos;
 
-  /// Contagem de exemplares, quando a API informa.
+  /// Contagem de exemplares (`availableCopies`/`totalCopies` na API).
   ///
-  /// `null` significa **não sei**, e é o que acontece hoje: `GET /api/books/{id}`
-  /// (`BookResponse`) não devolve contagem nenhuma. Enquanto isso era `int` com
-  /// `safeParseInt`, a ausência do campo virava `0` e o app concluía que todo
-  /// livro do acervo estava sem exemplar cadastrado — o botão de solicitar ficava
-  /// morto em todas as fichas, para todos os leitores. Ver relatório da tarefa.
+  /// `null` significa **não sei**, e não zero: sem a contagem, quem decide se dá
+  /// para solicitar é o servidor na hora do pedido.
   final int? exemplaresDisponiveis;
   final int? totalExemplares;
 
@@ -92,8 +89,12 @@ class BookDetails {
                 .where((e) => e.isNotEmpty)
                 .toList()
           : [],
-      exemplaresDisponiveis: _optionalCount(json['exemplaresDisponiveis']),
-      totalExemplares: _optionalCount(json['totalExemplares']),
+      exemplaresDisponiveis: _optionalCount(
+        json['exemplaresDisponiveis'] ?? json['availableCopies'],
+      ),
+      totalExemplares: _optionalCount(
+        json['totalExemplares'] ?? json['totalCopies'],
+      ),
       rating: safeParseDouble(json['avaliacao'] ?? json['rating'] ?? 4.6),
     );
   }

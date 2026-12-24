@@ -13,55 +13,30 @@ class LoanApi {
 
   final http.Client _client;
 
+  /// Empréstimos ativos do leitor. Joga [ApiException] quando não deu para
+  /// buscar (ver [_fetch]).
   Future<List<Loan>> getMyLoans(
     String readerRegistrationNumber,
     String token,
-  ) async {
-    final url = Uri.parse(
-      '$apiBaseUrl/api/loans/reader/$readerRegistrationNumber',
-    );
+  ) => _fetch(
+    '/api/loans/reader/$readerRegistrationNumber',
+    token,
+    context: 'getMyLoans',
+    parse: loanFromJson,
+  );
 
-    try {
-      final response = await _client
-          .get(url, headers: await RequestContext.headers(token: token))
-          .timeout(ApiTimeouts.standard);
-
-      if (response.statusCode == 200) {
-        return loanFromJson(utf8.decode(response.bodyBytes));
-      }
-      throw Exception('Falha ao carregar emprestimos: ${response.statusCode}');
-    } catch (e) {
-      if (kDebugMode) debugPrint('Erro em getMyLoans: $e');
-      return [];
-    }
-  }
-
+  /// Solicitações do leitor, com o mesmo contrato de erro de [getMyLoans].
   Future<List<Loan>> getMyRequests(
     String readerRegistrationNumber,
     String token,
-  ) async {
-    final url = Uri.parse(
-      '$apiBaseUrl/api/loan-requests/reader/$readerRegistrationNumber',
-    );
-
-    try {
-      final response = await _client
-          .get(url, headers: await RequestContext.headers(token: token))
-          .timeout(ApiTimeouts.standard);
-
-      if (response.statusCode == 200) {
-        final data =
-            json.decode(utf8.decode(response.bodyBytes)) as List<dynamic>;
-        return data
-            .map((item) => Loan.fromRequestJson(item as Map<String, dynamic>))
-            .toList();
-      }
-      return [];
-    } catch (e) {
-      if (kDebugMode) debugPrint('Erro ao buscar solicitacoes: $e');
-      return [];
-    }
-  }
+  ) => _fetch(
+    '/api/loan-requests/reader/$readerRegistrationNumber',
+    token,
+    context: 'getMyRequests',
+    parse: (body) => (json.decode(body) as List<dynamic>)
+        .map((item) => Loan.fromRequestJson(item as Map<String, dynamic>))
+        .toList(),
+  );
 
   Future<bool> requestLoan(
     String readerRegistrationNumber,
@@ -117,27 +92,39 @@ class LoanApi {
     }
   }
 
-  /// Histórico de empréstimos devolvidos do leitor.
-  ///
-  /// Joga [ApiException] em vez de devolver lista vazia. Engolir a falha
-  /// transformava "não deu para buscar" em "você nunca pegou um livro": a tela
-  /// mostrava o estado vazio do histórico depois de uma queda de rede, e não
-  /// tinha como oferecer nova tentativa porque não sabia que algo falhou.
+  /// Histórico de empréstimos devolvidos, com o contrato de [getMyLoans].
   Future<List<Loan>> getMyLoansHistory(
     String readerRegistrationNumber,
     String token,
-  ) async {
-    final url = Uri.parse(
-      '$apiBaseUrl/api/loans/reader/$readerRegistrationNumber/history',
-    );
+  ) => _fetch(
+    '/api/loans/reader/$readerRegistrationNumber/history',
+    token,
+    context: 'getMyLoansHistory',
+    parse: loanFromJson,
+  );
 
+  /// Busca uma lista do leitor.
+  ///
+  /// Joga [ApiException] em vez de devolver lista vazia. Engolir a falha
+  /// transformava "não deu para buscar" em "você não tem nada": a tela mostrava
+  /// o estado vazio depois de uma queda de rede, sem oferecer nova tentativa, e
+  /// a ficha do livro deixava pedir de novo o que já estava pedido.
+  Future<List<Loan>> _fetch(
+    String path,
+    String token, {
+    required String context,
+    required List<Loan> Function(String body) parse,
+  }) async {
     try {
       final response = await _client
-          .get(url, headers: await RequestContext.headers(token: token))
+          .get(
+            Uri.parse('$apiBaseUrl$path'),
+            headers: await RequestContext.headers(token: token),
+          )
           .timeout(ApiTimeouts.standard);
 
       if (response.statusCode == 200) {
-        return loanFromJson(utf8.decode(response.bodyBytes));
+        return parse(utf8.decode(response.bodyBytes));
       }
       if (response.statusCode == 204) {
         return [];
@@ -145,9 +132,7 @@ class LoanApi {
       throw ApiException.fromResponse(response);
     } catch (e) {
       final failure = ApiException.fromError(e);
-      if (kDebugMode) {
-        debugPrint('Erro em getMyLoansHistory: $failure');
-      }
+      if (kDebugMode) debugPrint('Erro em $context: $failure');
       throw failure;
     }
   }

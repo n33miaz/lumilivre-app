@@ -109,9 +109,11 @@ class ContentProvider with ChangeNotifier {
 
     try {
       final prefs = await SharedPreferences.getInstance();
+      // `createdAt` é hora local, e o texto de uma data local sai sem offset:
+      // em UTC o marcador continua no mesmo instante se o fuso mudar.
       await prefs.setString(
         '$_lastSeenKeyPrefix$account',
-        newest.toIso8601String(),
+        newest.toUtc().toIso8601String(),
       );
     } catch (e) {
       // Selo aceso a mais é ruído; travar a leitura do mural seria pior.

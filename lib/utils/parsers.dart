@@ -19,7 +19,11 @@ DateTime parseDate(dynamic dateVal, {required DateTime Function() fallback}) {
       final d = dateVal.length > 2 ? (dateVal[2] as int) : 1;
       return DateTime(y, m, d);
     }
-    return DateTime.parse(dateVal.toString());
+    // `DateTime.parse` devolve UTC quando o texto traz offset: sem converter, um
+    // prazo às 22:00 aparecia com a data do dia seguinte. Data pura e hora sem
+    // offset já saem locais e não são deslocadas.
+    final parsed = DateTime.parse(dateVal.toString());
+    return parsed.isUtc ? parsed.toLocal() : parsed;
   } catch (_) {
     return fallback();
   }
