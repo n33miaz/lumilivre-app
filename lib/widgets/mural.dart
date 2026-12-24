@@ -351,7 +351,8 @@ Future<void> _openUrl(
   final uri = Uri.tryParse(url);
   // Só abre http/https. URLs vêm de conteúdo autorado por admin/biblio;
   // esquemas como intent://, tel:, market: ou custom são bloqueados.
-  final allowed = uri != null && (uri.scheme == 'http' || uri.scheme == 'https');
+  final allowed =
+      uri != null && (uri.scheme == 'http' || uri.scheme == 'https');
   var opened = false;
   if (allowed) {
     try {
