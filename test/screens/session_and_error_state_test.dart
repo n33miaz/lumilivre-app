@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
 import 'package:lumilivre/l10n/app_localizations.dart';
@@ -15,6 +16,7 @@ import 'package:lumilivre/screens/loans_tab.dart';
 import 'package:lumilivre/services/api.dart';
 import 'package:lumilivre/widgets/app_modal.dart';
 import 'package:lumilivre/widgets/change_password_dialog.dart';
+import 'package:lumilivre/widgets/guided_tour.dart';
 import 'package:lumilivre/widgets/mandatory_password_dialog.dart';
 
 import '../helpers/session_harness.dart';
@@ -40,6 +42,15 @@ void _serve(http.Response Function() loans, {List<String>? log}) {
 }
 
 Never _timeout() => throw TimeoutException('sem resposta');
+
+Map<String, Object?> _loan(String title, {String status = 'ACTIVE'}) => {
+  'id': title,
+  'bookId': 'b',
+  'bookTitle': title,
+  'borrowedAt': '2026-03-01T10:00:00Z',
+  'dueAt': '2026-03-15T10:00:00Z',
+  'status': {'code': status, 'label': status},
+};
 
 void main() {
   late AppLocalizations l10n;
@@ -67,6 +78,20 @@ void main() {
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  /// Liga o `ApiHealth`, como o app faz ao abrir, com um servidor que não atende
+  /// ao ping: as leituras que falham ficam esperando em vez de dar erro. O relógio
+  /// é o do `tester`, e o monitor é desligado antes de o teste conferir timers.
+  Future<void> withSilentServer(Future<void> Function() body) async {
+    ApiHealth.instance
+      ..resetForTest()
+      ..enable(client: MockClient((_) async => _timeout()));
+    try {
+      await body();
+    } finally {
+      ApiHealth.instance.resetForTest();
     }
   }
 
@@ -147,6 +172,83 @@ void main() {
 
       expect(find.text('Livro na mao'), findsWidgets);
       expect(find.text(l10n.connectionErrorMessage), findsOneWidget);
+    });
+
+    testWidgets('a lista fica na tela enquanto espera o servidor', (
+      tester,
+    ) async {
+      await signIn();
+      await withSilentServer(() async {
+        _serve(() => _json([_loan('Livro na mao')]));
+        await tester.pumpWidget(
+          sessionApp(
+            auth: auth,
+            home: const Scaffold(body: LoansTab()),
+          ),
+        );
+        await settle(tester);
+
+        _serve(_timeout);
+        await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+        await settle(tester);
+
+        expect(ApiHealth.instance.isWaking, isTrue);
+        expect(find.text('Livro na mao'), findsWidgets);
+
+        await tester.pump(const Duration(minutes: 5));
+        await settle(tester);
+
+        expect(find.text('Livro na mao'), findsWidgets);
+        expect(find.text(l10n.connectionErrorMessage), findsOneWidget);
+      });
+    });
+
+    testWidgets('o historico fica na tela enquanto espera o servidor', (
+      tester,
+    ) async {
+      await signIn();
+      await withSilentServer(() async {
+        var title = 'Livro devolvido';
+        var online = true;
+        mockApi((request) async {
+          if (!online) _timeout();
+          return request.url.path.endsWith('/history')
+              ? _json([_loan(title, status: 'RETURNED')])
+              : _json([]);
+        });
+        await tester.pumpWidget(
+          sessionApp(
+            auth: auth,
+            home: const Scaffold(body: LoansTab()),
+          ),
+        );
+        await settle(tester);
+        await tester.tap(find.text(l10n.loansTabHistory));
+        await settle(tester);
+        expect(find.text('Livro devolvido'), findsWidgets);
+
+        online = false;
+        await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+        await settle(tester);
+
+        expect(ApiHealth.instance.isWaking, isTrue);
+        expect(find.text('Livro devolvido'), findsWidgets);
+
+        await tester.pump(const Duration(minutes: 5));
+        await settle(tester);
+
+        expect(find.text('Livro devolvido'), findsWidgets);
+        expect(find.text(l10n.connectionErrorMessage), findsOneWidget);
+
+        // Com o servidor de volta, a atualização troca a lista.
+        online = true;
+        title = 'Livro mais recente';
+        await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+        await settle(tester);
+
+        expect(find.text('Livro devolvido'), findsNothing);
+        expect(find.text('Livro mais recente'), findsWidgets);
+      });
     });
   });
 
@@ -302,6 +404,159 @@ void main() {
       await settle(tester);
 
       expect(find.text(l10n.loanButtonUnavailable), findsOneWidget);
+    });
+
+    testWidgets('a ficha aparece sem esperar os emprestimos', (tester) async {
+      await signIn();
+      await withSilentServer(() async {
+        _serve(_timeout);
+        await tester.pumpWidget(
+          sessionApp(
+            auth: auth,
+            home: BookDetailsScreen(book: book),
+          ),
+        );
+        await settle(tester);
+
+        expect(ApiHealth.instance.isWaking, isTrue);
+        expect(find.text('Duna'), findsOneWidget);
+        expect(find.text(l10n.loanButtonRequest), findsNothing);
+
+        await tester.pump(const Duration(minutes: 5));
+        await settle(tester);
+
+        expect(find.text(l10n.loanButtonRequest), findsNothing);
+        expect(find.text(l10n.connectionErrorMessage), findsOneWidget);
+      });
+    });
+
+    testWidgets('busca antiga nao responde pelo leitor que entrou depois', (
+      tester,
+    ) async {
+      await signIn();
+      final previous = Completer<http.Response>();
+      mockApi((request) async {
+        final path = request.url.path;
+        if (path.contains('/loan')) {
+          return request.headers['Authorization'] == 'Bearer $sessionToken'
+              ? previous.future
+              : _json([]);
+        }
+        if (path.endsWith('/login')) {
+          return _json({
+            'id': '8',
+            'email': 'outro@escola.com',
+            'role': 'READER',
+            'readerRegistrationNumber': '2025002',
+            'token': 'jwt-outro',
+          });
+        }
+        return _json(BookDetailsFixtures.bookResponse);
+      });
+      await tester.pumpWidget(
+        sessionApp(
+          auth: auth,
+          home: BookDetailsScreen(book: book),
+        ),
+      );
+      await settle(tester);
+      await auth.expireSession(sessionToken);
+      await settle(tester);
+      await tester.tap(find.text(l10n.loanButtonGuest));
+      await settle(tester);
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'outro');
+      await tester.enterText(fields.at(1), 'senha');
+      await tester.tap(find.byType(ElevatedButton).first);
+      await settle(tester);
+      expect(find.text(l10n.loanButtonRequest), findsOneWidget);
+
+      previous.completeError(TimeoutException('sem resposta'));
+      await settle(tester);
+
+      expect(find.text(l10n.loanButtonRequest), findsOneWidget);
+    });
+
+    // Sem resposta ao pedido, o servidor pode tê-lo aceitado: só a lista do
+    // leitor diz se dá para oferecer o botão de novo.
+    for (final (name, status) in [('sem resposta', null), ('504', 504)]) {
+      testWidgets('pedido $name so volta a ser oferecido depois de conferir', (
+        tester,
+      ) async {
+        await signIn();
+        await withSilentServer(() async {
+          var requested = false;
+          var online = true;
+          mockApi((request) async {
+            if (request.method == 'POST') {
+              requested = true;
+              online = false;
+              if (status != null) return http.Response('', status);
+            }
+            if (!online) _timeout();
+            if (!request.url.path.contains('/loan')) {
+              return _json(BookDetailsFixtures.bookResponse);
+            }
+            return _json([
+              if (requested && request.url.path.contains('/loan-requests'))
+                {..._loan('Duna', status: 'PENDING'), 'bookId': _bookId},
+            ]);
+          });
+          await tester.pumpWidget(
+            sessionApp(
+              auth: auth,
+              home: BookDetailsScreen(book: book),
+            ),
+          );
+          await settle(tester);
+          await tester.tap(find.text(l10n.loanButtonRequest));
+          await settle(tester);
+
+          expect(requested, isTrue);
+          expect(find.text(l10n.loanButtonRequest), findsNothing);
+
+          await tester.pump(const Duration(minutes: 5));
+          await settle(tester);
+
+          expect(find.text('Duna'), findsOneWidget);
+          expect(find.text(l10n.loanButtonRequest), findsNothing);
+          expect(find.text(l10n.retryAction), findsOneWidget);
+
+          online = true;
+          await tester.tap(find.text(l10n.retryAction));
+          await settle(tester);
+
+          expect(find.text(l10n.loanButtonPending), findsOneWidget);
+          expect(find.text(l10n.loanButtonRequest), findsNothing);
+        });
+      });
+    }
+
+    testWidgets('recusa do servidor devolve o botao na hora', (tester) async {
+      await signIn();
+      final log = <String>[];
+      mockApi((request) async {
+        log.add(request.method);
+        if (request.method == 'POST') {
+          return http.Response('{"message":"Limite atingido"}', 422);
+        }
+        return request.url.path.contains('/loan')
+            ? _json([])
+            : _json(BookDetailsFixtures.bookResponse);
+      });
+      await tester.pumpWidget(
+        sessionApp(
+          auth: auth,
+          home: BookDetailsScreen(book: book),
+        ),
+      );
+      await settle(tester);
+      await tester.tap(find.text(l10n.loanButtonRequest));
+      await settle(tester);
+
+      expect(find.text('Limite atingido'), findsOneWidget);
+      expect(find.text(l10n.loanButtonRequest), findsOneWidget);
+      expect(log.last, 'POST');
     });
   });
 
@@ -473,5 +728,55 @@ void main() {
       expect(auth.sessionToken, 'jwt-outro');
       expect(find.text(l10n.passwordChangedMessage), findsNothing);
     });
+
+    for (final skip in [false, true]) {
+      for (final status in [401, 204]) {
+        final action = skip ? 'pular' : 'concluir';
+        testWidgets('$action o tour com $status deixa uma tela', (
+          tester,
+        ) async {
+          await signIn();
+          mockApi((_) async => http.Response('', status));
+          await tester.pumpWidget(
+            sessionApp(
+              auth: auth,
+              home: rootOf(
+                Builder(
+                  builder: (context) => Scaffold(
+                    body: TextButton(
+                      onPressed: () => showGuidedTour(context),
+                      child: const Text('abrir'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.text('abrir'));
+          await settle(tester);
+
+          if (skip) {
+            await tester.tap(find.text(l10n.tourSkip));
+          } else {
+            while (find.text(l10n.tourFinish).evaluate().isEmpty) {
+              await tester.tap(find.text(l10n.tourNext));
+              await settle(tester);
+            }
+            await tester.tap(find.text(l10n.tourFinish));
+          }
+          await settle(tester);
+
+          expect(find.text(l10n.tourSkip), findsNothing);
+          expect(
+            find.byType(LoginScreen),
+            status == 401 ? findsOneWidget : findsNothing,
+          );
+          expect(
+            find.text('abrir'),
+            status == 401 ? findsNothing : findsOneWidget,
+          );
+        });
+      }
+    }
   });
 }

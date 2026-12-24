@@ -70,6 +70,10 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
 
   bool _isGuest = false;
 
+  /// Conta as cargas da ficha. Uma busca pode esperar minutos pelo servidor, e a
+  /// que ficou para trás não pode responder pelo leitor que entrou depois.
+  int _loadId = 0;
+
   /// Motivo da última falha, não só "deu erro": a tela responde diferente para
   /// falta de sessão e para falta de rede.
   ApiFailure? _failure;
@@ -91,6 +95,7 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final user = auth.user;
     final isGuest = !auth.isAuthenticated || user == null;
+    final loadId = ++_loadId;
 
     setState(() {
       _isGuest = isGuest;
@@ -101,22 +106,20 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
       _loanCheckFailed = false;
     });
 
-    BookDetails? details;
     try {
-      details = await _apiService.getBookDetails(
+      final details = await _apiService.getBookDetails(
         widget.book.id,
         token: user?.token,
       );
 
-      if (!mounted) return;
+      if (!mounted || loadId != _loadId) return;
 
-      if (isGuest) {
-        setState(() {
-          _details = details;
-          _status = LoanStatus.guest;
-        });
-        return;
-      }
+      // A ficha não espera os empréstimos: só o botão depende deles.
+      setState(() {
+        _details = details;
+        if (isGuest) _status = LoanStatus.guest;
+      });
+      if (isGuest) return;
 
       final registrationNumber = user.readerRegistrationNumber!;
       final token = user.token;
@@ -139,14 +142,12 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
       final loans = results[0];
       final requests = results[1];
 
-      if (mounted) {
+      if (mounted && loadId == _loadId) {
         _calculateStatus(details, loans, requests);
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && loadId == _loadId) {
         setState(() {
-          // Ficha que chegou continua na tela mesmo sem os empréstimos.
-          _details = details ?? _details;
           _failure = ApiException.classify(e).failure;
           _loanCheckFailed = _details != null;
         });
@@ -221,8 +222,17 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      setState(() => _status = previousStatus);
       final failure = ApiException.fromError(e);
+      // Sem resposta, ou com erro do servidor, o pedido pode ter sido aceito: o
+      // botão só volta depois de reler os empréstimos.
+      final mayHaveBeenAccepted =
+          failure.failure == ApiFailure.network ||
+          (failure.statusCode ?? 0) >= 500;
+      if (mayHaveBeenAccepted) {
+        unawaited(_load());
+      } else {
+        setState(() => _status = previousStatus);
+      }
 
       // Sessão vencida: o aviso já saiu junto com a saída da conta.
       if (!auth.isAuthenticated) {

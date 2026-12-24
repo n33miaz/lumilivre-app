@@ -53,10 +53,8 @@ class LoanStatusCalculator {
       return const LoanStatusResult(status: LoanStatus.pending);
     }
 
-    // Regras de disponibilidade. Contagem `null` é "a API não informou" — e é o
-    // caso hoje, porque `BookResponse` não traz exemplar nenhum. Tratar isso como
-    // zero deixava o botão morto ("sem exemplares cadastrados") em toda ficha de
-    // livro; sem a contagem, quem decide é o servidor na hora do pedido.
+    // Regras de disponibilidade. Contagem `null` é "a API não informou", e não
+    // zero: sem a contagem, quem decide é o servidor na hora do pedido.
     final total = details.totalExemplares;
     if (total != null && total == 0) {
       return const LoanStatusResult(status: LoanStatus.noCopies);
