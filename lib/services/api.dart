@@ -77,8 +77,13 @@ class ApiService {
   /// Faz passar pelo [_client] também os serviços que usam as funções soltas do
   /// `package:http` (`http.get`, `MultipartRequest.send`) em vez de receber um
   /// cliente.
-  Future<T> _onSessionClient<T>(Future<T> Function() call) =>
-      http.runWithClient(call, () => _client);
+  ///
+  /// O transporte nasce antes: dentro do `runWithClient`, `http.Client()` devolve
+  /// o próprio [_client], que passaria a chamar a si mesmo sem fim.
+  Future<T> _onSessionClient<T>(Future<T> Function() call) {
+    _client.inner ??= http.Client();
+    return http.runWithClient(call, () => _client);
+  }
 
   /// Espera o servidor acordar e refaz a chamada, uma vez.
   ///

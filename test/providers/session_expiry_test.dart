@@ -83,4 +83,15 @@ void main() {
       expect(auth.sessionToken, sessionToken);
     });
   }
+
+  // A suíte injeta o transporte; este é o caminho do app, em que ele nasce na
+  // primeira chamada. Nascer dentro do `runWithClient` faria ele ser ele mesmo.
+  test(
+    'a primeira chamada pode ser de um servico sem cliente proprio',
+    () async {
+      ApiService().transport = null;
+
+      expect(await ApiService().getRanking(token: sessionToken), isEmpty);
+    },
+  );
 }

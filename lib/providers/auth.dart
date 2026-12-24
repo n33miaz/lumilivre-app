@@ -73,6 +73,53 @@ class AuthProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  /// Token de uma troca de senha em andamento, e se ele foi recusado no meio.
+  String? _rotatingToken;
+  bool _rejectedWhileRotating = false;
+
+  /// Troca a senha e adota o token novo.
+  ///
+  /// O servidor revoga o token atual antes de a resposta chegar aqui, então um
+  /// 401 de outra requisição nesse intervalo é efeito da troca: ele espera o
+  /// desfecho e só encerra a sessão se a troca não trouxer um token novo.
+  ///
+  /// Devolve `false` quando a conta já não é a que pediu a troca: o token novo é
+  /// daquela conta e não pode ir para quem entrou depois.
+  Future<bool> changePassword(String current, String replacement) async {
+    final user = _user!;
+    final token = user.token;
+    _rotatingToken = token;
+    _rejectedWhileRotating = false;
+
+    try {
+      final newToken = await _apiService.changePassword(
+        user.readerRegistrationNumber ?? '',
+        current,
+        replacement,
+        token,
+      );
+      _rotatingToken = null;
+      if (_user?.token != token) {
+        return false;
+      }
+      await completePasswordChange(newToken: newToken);
+    } catch (e) {
+      _rotatingToken = null;
+      // Esta rota responde 403, e não 401, a um token vencido. Senha atual
+      // errada é 400, então aqui a recusa de acesso é sempre a sessão.
+      if (ApiException.classify(e).needsAuthentication) {
+        _rejectedWhileRotating = true;
+      }
+      rethrow;
+    } finally {
+      // Sem efeito quando o token novo já foi adotado.
+      if (_rejectedWhileRotating) {
+        await expireSession(token);
+      }
+    }
+    return _user != null;
+  }
+
   /// Fecha o ciclo da troca de senha: baixa a flag de senha inicial e adota o
   /// token novo emitido pela API.
   ///
@@ -191,6 +238,10 @@ class AuthProvider with ChangeNotifier {
   /// da API porque não há o que revogar em um token que ela já recusa.
   Future<void> expireSession(String rejectedToken) async {
     if (_user == null || _user!.token != rejectedToken) {
+      return;
+    }
+    if (_rotatingToken == rejectedToken) {
+      _rejectedWhileRotating = true;
       return;
     }
 

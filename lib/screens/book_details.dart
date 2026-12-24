@@ -157,6 +157,13 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
   /// Abre o login empilhado e recarrega ao voltar: entrar aqui tem que revelar a
   /// ficha do livro que estava na tela, sem o usuário precisar navegar de novo.
   Future<void> _openLogin() async {
+    // O que se sabia dos empréstimos era do leitor anterior: quem entrar agora
+    // espera a própria resposta.
+    setState(() {
+      _status = LoanStatus.loading;
+      _dueDate = null;
+      _loanCheckFailed = false;
+    });
     await Navigator.of(context).push(
       AppPageRoute<void>(context: context, builder: (_) => const LoginScreen()),
     );
@@ -207,7 +214,8 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
       );
 
       await _load();
-      if (mounted) {
+      // Se a sessão caiu ao recarregar, o aviso dela é o que precisa ficar.
+      if (mounted && auth.isAuthenticated) {
         toast.success(l10n.loanRequestSent);
       }
     } catch (e) {

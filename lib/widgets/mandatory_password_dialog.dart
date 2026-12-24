@@ -27,7 +27,6 @@ class _MandatoryPasswordDialogState extends State<MandatoryPasswordDialog> {
   final _confirmPasswordController = TextEditingController();
 
   bool _isLoading = false;
-  final ApiService _apiService = ApiService();
 
   @override
   void dispose() {
@@ -45,34 +44,20 @@ class _MandatoryPasswordDialogState extends State<MandatoryPasswordDialog> {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final l10n = AppLocalizations.of(context)!;
     final toast = AppToast.of(context);
-    final token = auth.user!.token;
 
     try {
-      final newToken = await _apiService.changePassword(
-        auth.user!.readerRegistrationNumber!,
+      final changed = await auth.changePassword(
         _currentPasswordController.text,
         _newPasswordController.text,
-        token,
       );
 
-      if (mounted) {
+      if (changed && mounted) {
         toast.success(l10n.passwordChangedMessage);
-
-        // Além de baixar a flag de senha inicial, adota o token que a API emitiu
-        // na troca: o anterior acabou de ser revogado no servidor.
-        await auth.completePasswordChange(newToken: newToken);
-
-        if (!mounted) return;
         Navigator.of(context).pop();
       }
     } catch (e) {
-      // Esta rota responde 403, e não 401, a um token vencido. Senha atual
-      // errada é 400, então aqui a recusa de acesso é sempre a sessão.
-      if (ApiException.classify(e).needsAuthentication) {
-        await auth.expireSession(token);
-        return;
-      }
-      if (mounted) {
+      // Sem sessão, o diálogo já está fechando e o motivo já foi dito.
+      if (mounted && auth.isAuthenticated) {
         final failure = ApiException.fromError(e);
         toast.error(
           failure.apiMessage ??

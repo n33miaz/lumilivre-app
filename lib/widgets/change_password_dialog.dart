@@ -26,7 +26,6 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
   final _confirmPasswordController = TextEditingController();
 
   bool _isLoading = false;
-  final ApiService _apiService = ApiService();
 
   @override
   void dispose() {
@@ -44,21 +43,14 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final l10n = AppLocalizations.of(context)!;
     final toast = AppToast.of(context);
-    final token = auth.user!.token;
 
     try {
-      final newToken = await _apiService.changePassword(
-        auth.user!.readerRegistrationNumber ?? '',
+      final changed = await auth.changePassword(
         _currentPasswordController.text,
         _newPasswordController.text,
-        token,
       );
 
-      // A troca revoga o token que fez esta requisição: sem adotar o novo, o
-      // usuário sairia da conta no request seguinte, sem entender por quê.
-      await auth.completePasswordChange(newToken: newToken);
-
-      if (mounted) {
+      if (changed && mounted) {
         toast.success(l10n.passwordChangedMessage);
         // Devolve `true` para quem abriu poder retomar o que a senha pendente
         // barrou — é o caso do coração da ficha, que a API recusa até a troca.
@@ -66,13 +58,8 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
         Navigator.of(context).pop(true);
       }
     } catch (e) {
-      // Esta rota responde 403, e não 401, a um token vencido. Senha atual
-      // errada é 400, então aqui a recusa de acesso é sempre a sessão.
-      if (ApiException.classify(e).needsAuthentication) {
-        await auth.expireSession(token);
-        return;
-      }
-      if (mounted) {
+      // Sem sessão, o diálogo já está fechando e o motivo já foi dito.
+      if (mounted && auth.isAuthenticated) {
         // Senha atual errada e senha nova fraca chegam da API com frase própria e
         // traduzida — é ela que aparece.
         final failure = ApiException.fromError(e);

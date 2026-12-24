@@ -202,6 +202,87 @@ void main() {
       expect(find.text(l10n.sessionExpiredMessage), findsOneWidget);
     });
 
+    testWidgets('pedido aceito nao cobre o aviso de sessao expirada', (
+      tester,
+    ) async {
+      await signIn();
+      var requested = false;
+      mockApi((request) async {
+        if (request.method == 'POST') {
+          requested = true;
+          return http.Response('', 201);
+        }
+        if (!request.url.path.contains('/loan')) {
+          return _json(BookDetailsFixtures.bookResponse);
+        }
+        return requested ? http.Response('', 401) : _json([]);
+      });
+      await tester.pumpWidget(
+        sessionApp(
+          auth: auth,
+          home: BookDetailsScreen(book: book),
+        ),
+      );
+      await settle(tester);
+      await tester.tap(find.text(l10n.loanButtonRequest));
+      await settle(tester);
+
+      expect(requested, isTrue);
+      expect(find.text(l10n.loanRequestSent), findsNothing);
+      expect(find.text(l10n.sessionExpiredMessage), findsOneWidget);
+    });
+
+    testWidgets('quem entra depois nao ve o estado do leitor anterior', (
+      tester,
+    ) async {
+      await signIn();
+      _serve(() => _json([]));
+      await tester.pumpWidget(
+        sessionApp(
+          auth: auth,
+          home: BookDetailsScreen(book: book),
+        ),
+      );
+      await settle(tester);
+      expect(find.text(l10n.loanButtonRequest), findsOneWidget);
+
+      await auth.expireSession(sessionToken);
+      await settle(tester);
+      await tester.tap(find.text(l10n.loanButtonGuest));
+      await settle(tester);
+
+      // Os empréstimos do novo leitor ficam sem resposta: o botão não pode
+      // mostrar o que valia para o anterior.
+      final pending = Completer<http.Response>();
+      mockApi((request) async {
+        final path = request.url.path;
+        if (path.contains('/loan')) return pending.future;
+        if (path.endsWith('/login')) {
+          return _json({
+            'id': '8',
+            'email': 'outro@escola.com',
+            'role': 'READER',
+            'readerRegistrationNumber': '2025002',
+            'token': 'jwt-outro',
+          });
+        }
+        return _json(BookDetailsFixtures.bookResponse);
+      });
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'outro');
+      await tester.enterText(fields.at(1), 'senha');
+      await tester.tap(find.byType(ElevatedButton).first);
+      await settle(tester);
+
+      expect(auth.sessionToken, 'jwt-outro');
+      expect(find.byType(LoginScreen), findsNothing);
+      expect(find.text(l10n.loanButtonRequest), findsNothing);
+
+      pending.complete(_json([]));
+      await settle(tester);
+      expect(find.text(l10n.loanButtonRequest), findsOneWidget);
+    });
+
     testWidgets('sem exemplar disponivel o botao nao solicita', (tester) async {
       await signIn();
       mockApi(
@@ -320,5 +401,77 @@ void main() {
         expect(find.text(l10n.sessionExpiredMessage), findsOneWidget);
       });
     }
+
+    // A troca revoga o token no servidor antes de a resposta chegar aqui: o 401
+    // de outra requisição nesse intervalo é efeito da troca, não sessão vencida.
+    for (final (outcome, status) in [('sucesso', 200), ('falha', 500)]) {
+      testWidgets('401 durante a troca de senha espera o desfecho: $outcome', (
+        tester,
+      ) async {
+        await signIn(isInitialPassword: true);
+        final change = Completer<http.Response>();
+        mockApi(
+          (request) async =>
+              request.method == 'PUT' ? change.future : http.Response('', 401),
+        );
+        await openDialog(tester, const MandatoryPasswordDialog());
+        final fields = find.byType(TextFormField);
+        await tester.enterText(fields.at(0), 'senha-atual');
+        await tester.enterText(fields.at(1), 'senha-nova');
+        await tester.enterText(fields.at(2), 'senha-nova');
+        await tester.tap(find.text(l10n.saveAction));
+        await tester.pump();
+
+        await ApiService()
+            .getMyLoans('2025001', sessionToken)
+            .then<void>((_) {}, onError: (_) {});
+        await tester.pump();
+        expect(auth.sessionToken, sessionToken);
+
+        change.complete(http.Response('{"token":"jwt-novo"}', status));
+        await settle(tester);
+
+        expect(find.byType(MandatoryPasswordDialog), findsNothing);
+        expect(auth.sessionToken, status == 200 ? 'jwt-novo' : isNull);
+        expect(
+          find.text(l10n.sessionExpiredMessage),
+          status == 200 ? findsNothing : findsOneWidget,
+        );
+      });
+    }
+
+    testWidgets('troca de senha concluida nao entrega o token a outra conta', (
+      tester,
+    ) async {
+      await signIn(isInitialPassword: true);
+      final change = Completer<http.Response>();
+      mockApi((request) async {
+        if (request.method == 'PUT') return change.future;
+        if (request.url.path.endsWith('/login')) {
+          return _json({
+            'id': '8',
+            'email': 'outro@escola.com',
+            'role': 'READER',
+            'token': 'jwt-outro',
+          });
+        }
+        return http.Response('', 204);
+      });
+      await openDialog(tester, const ChangePasswordDialog());
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'senha-atual');
+      await tester.enterText(fields.at(1), 'senha-nova');
+      await tester.enterText(fields.at(2), 'senha-nova');
+      await tester.tap(find.text(l10n.saveAction));
+      await tester.pump();
+
+      await auth.logout();
+      await auth.login('outro', 'senha');
+      change.complete(http.Response('{"token":"jwt-novo"}', 200));
+      await settle(tester);
+
+      expect(auth.sessionToken, 'jwt-outro');
+      expect(find.text(l10n.passwordChangedMessage), findsNothing);
+    });
   });
 }
