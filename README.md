@@ -258,7 +258,7 @@ lib/
     biometric_auth.dart      (gate biométrico da sessão)
     loan_status_calculator.dart
   models/ · screens/ · widgets/ · utils/
-assets/ (images, icons, animations)
+assets/ (images, icons)
 android/ · ios/ · web/
 test/ (models, providers, services, screens, utils, helpers, bootstrap)
 ```

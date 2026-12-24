@@ -24,11 +24,7 @@ void main() {
   Iterable<File> dartFiles() => Directory('lib')
       .listSync(recursive: true)
       .whereType<File>()
-      .where((file) => file.path.endsWith('.dart'))
-      // Clientes gerados pelo openapi-generator: não editamos à mão.
-      .where(
-        (file) => !file.path.replaceAll(r'\', '/').contains('lib/api/gen/'),
-      );
+      .where((file) => file.path.endsWith('.dart'));
 
   String normalize(String path) => path.replaceAll(r'\', '/');
 
