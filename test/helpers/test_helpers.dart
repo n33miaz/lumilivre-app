@@ -58,6 +58,30 @@ class BookDetailsFixtures {
     'totalExemplares': 5,
     'avaliacao': 4.8,
   };
+
+  /// Formato de `BookResponse`, o corpo real de `GET /api/books/{id}`: mesmos
+  /// nomes de campo e mesmos tipos, com os enums como `{code, label}`.
+  static const Map<String, dynamic> bookResponse = {
+    'id': '6f1c2a34-0b5d-4e7f-8a90-1b2c3d4e5f60',
+    'isbn': '978-3-16-148410-0',
+    'title': 'Duna',
+    'author': 'Frank Herbert',
+    'publisher': 'Ace Books',
+    'publicationDate': '1965-08-01',
+    'pageCount': 896,
+    'synopsis': 'Uma saga épica no deserto.',
+    'coverUrl': 'https://example.com/duna.jpg',
+    'deweyCode': '823',
+    'ageRating': {'code': 'GENERAL', 'label': 'Livre'},
+    'coverType': {'code': 'HARDCOVER', 'label': 'Capa dura'},
+    'edition': '1',
+    'volume': 1,
+    'rating': 4.8,
+    'genres': ['Ficção Científica', 'Aventura'],
+    'updatedAt': '2026-08-04T10:00:00Z',
+    'totalCopies': 5,
+    'availableCopies': 3,
+  };
   static const Map<String, dynamic> minimalData = {
     'isbn': null,
     'nome': null,

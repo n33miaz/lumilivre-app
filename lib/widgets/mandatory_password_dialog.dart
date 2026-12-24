@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -25,7 +27,6 @@ class _MandatoryPasswordDialogState extends State<MandatoryPasswordDialog> {
   final _confirmPasswordController = TextEditingController();
 
   bool _isLoading = false;
-  final ApiService _apiService = ApiService();
 
   @override
   void dispose() {
@@ -45,25 +46,18 @@ class _MandatoryPasswordDialogState extends State<MandatoryPasswordDialog> {
     final toast = AppToast.of(context);
 
     try {
-      final newToken = await _apiService.changePassword(
-        auth.user!.readerRegistrationNumber!,
+      final changed = await auth.changePassword(
         _currentPasswordController.text,
         _newPasswordController.text,
-        auth.user!.token,
       );
 
-      if (mounted) {
+      if (changed && mounted) {
         toast.success(l10n.passwordChangedMessage);
-
-        // Além de baixar a flag de senha inicial, adota o token que a API emitiu
-        // na troca: o anterior acabou de ser revogado no servidor.
-        await auth.completePasswordChange(newToken: newToken);
-
-        if (!mounted) return;
         Navigator.of(context).pop();
       }
     } catch (e) {
-      if (mounted) {
+      // Sem sessão, o diálogo já está fechando e o motivo já foi dito.
+      if (mounted && auth.isAuthenticated) {
         final failure = ApiException.fromError(e);
         toast.error(
           failure.apiMessage ??
@@ -75,6 +69,15 @@ class _MandatoryPasswordDialogState extends State<MandatoryPasswordDialog> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  /// A saída de quem não consegue trocar a senha agora: o diálogo não fecha de
+  /// outro jeito. A sessão sai antes do `pop` para o fluxo de entrada, que
+  /// retoma quando ele fecha, já encontrar a conta encerrada.
+  void _signOut() {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    unawaited(auth.logout());
+    Navigator.of(context).pop();
   }
 
   @override
@@ -160,6 +163,13 @@ class _MandatoryPasswordDialogState extends State<MandatoryPasswordDialog> {
                       ),
                     )
                   : Text(l10n.saveAction),
+            ),
+          ),
+          SizedBox(
+            width: double.infinity,
+            child: TextButton(
+              onPressed: _isLoading ? null : _signOut,
+              child: Text(l10n.logout),
             ),
           ),
         ],

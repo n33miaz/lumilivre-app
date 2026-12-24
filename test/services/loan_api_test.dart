@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:lumilivre/models/loan.dart';
 import 'package:lumilivre/services/api_error.dart';
 import 'package:lumilivre/services/loan_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -149,15 +151,48 @@ void main() {
       expect(requests.single.status, 'PENDING');
     });
 
-    test('getMyLoans deve retornar lista vazia quando API falha', () async {
-      final api = LoanApi(
-        client: MockClient((request) async => http.Response('', 500)),
-      );
+    /// Lista vazia por falha é o que deixava o leitor sem rede ver "nenhum
+    /// empréstimo" e pedir duas vezes o mesmo livro.
+    final loanCalls = <String, Future<List<Loan>> Function(LoanApi)>{
+      'getMyLoans': (api) => api.getMyLoans('12345', 'jwt-token'),
+      'getMyRequests': (api) => api.getMyRequests('12345', 'jwt-token'),
+    };
+    final failures = <String, (MockClient, ApiFailure)>{
+      '401': (
+        MockClient((_) async => http.Response('', 401)),
+        ApiFailure.unauthorized,
+      ),
+      '500': (
+        MockClient((_) async => http.Response('', 500)),
+        ApiFailure.server,
+      ),
+      'timeout': (
+        MockClient((_) async => throw TimeoutException('sem resposta')),
+        ApiFailure.network,
+      ),
+    };
 
-      final loans = await api.getMyLoans('12345', 'jwt-token');
+    for (final MapEntry(key: name, value: call) in loanCalls.entries) {
+      for (final MapEntry(key: cause, value: (client, expected))
+          in failures.entries) {
+        test('$name deve jogar em $cause', () async {
+          await expectLater(
+            call(LoanApi(client: client)),
+            throwsA(
+              isA<ApiException>().having((e) => e.failure, 'failure', expected),
+            ),
+          );
+        });
+      }
 
-      expect(loans, isEmpty);
-    });
+      test('$name deve devolver vazio em 200 com lista vazia', () async {
+        final api = LoanApi(
+          client: MockClient((_) async => http.Response('[]', 200)),
+        );
+
+        expect(await call(api), isEmpty);
+      });
+    }
 
     /// Engolir a falha do histórico transformava "não deu para buscar" em "você
     /// nunca pegou um livro": a aba mostrava o estado vazio depois de uma queda
