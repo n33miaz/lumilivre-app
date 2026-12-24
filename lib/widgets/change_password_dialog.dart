@@ -44,13 +44,14 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final l10n = AppLocalizations.of(context)!;
     final toast = AppToast.of(context);
+    final token = auth.user!.token;
 
     try {
       final newToken = await _apiService.changePassword(
         auth.user!.readerRegistrationNumber ?? '',
         _currentPasswordController.text,
         _newPasswordController.text,
-        auth.user!.token,
+        token,
       );
 
       // A troca revoga o token que fez esta requisição: sem adotar o novo, o
@@ -65,6 +66,12 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
         Navigator.of(context).pop(true);
       }
     } catch (e) {
+      // Esta rota responde 403, e não 401, a um token vencido. Senha atual
+      // errada é 400, então aqui a recusa de acesso é sempre a sessão.
+      if (ApiException.classify(e).needsAuthentication) {
+        await auth.expireSession(token);
+        return;
+      }
       if (mounted) {
         // Senha atual errada e senha nova fraca chegam da API com frase própria e
         // traduzida — é ela que aparece.

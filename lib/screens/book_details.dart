@@ -62,6 +62,12 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
   BookDetails? _details;
   LoanStatus _status = LoanStatus.loading;
   DateTime? _dueDate;
+
+  /// Não deu para saber se o leitor já tem ou já pediu este livro. Enquanto isso
+  /// for verdade o botão de solicitar dá lugar a uma nova tentativa: oferecê-lo
+  /// era o que deixava pedir o mesmo livro duas vezes.
+  bool _loanCheckFailed = false;
+
   bool _isGuest = false;
 
   /// Motivo da última falha, não só "deu erro": a tela responde diferente para
@@ -89,13 +95,15 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
     setState(() {
       _isGuest = isGuest;
       _failure = null;
-      if (_details == null) {
+      if (_details == null || _loanCheckFailed) {
         _status = LoanStatus.loading;
       }
+      _loanCheckFailed = false;
     });
 
+    BookDetails? details;
     try {
-      final details = await _apiService.getBookDetails(
+      details = await _apiService.getBookDetails(
         widget.book.id,
         token: user?.token,
       );
@@ -137,10 +145,10 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _failure = ApiException.fromError(e).failure;
-          if (_details != null) {
-            _status = LoanStatus.available;
-          }
+          // Ficha que chegou continua na tela mesmo sem os empréstimos.
+          _details = details ?? _details;
+          _failure = ApiException.classify(e).failure;
+          _loanCheckFailed = _details != null;
         });
       }
     }
@@ -207,6 +215,11 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
 
       setState(() => _status = previousStatus);
       final failure = ApiException.fromError(e);
+
+      // Sessão vencida: o aviso já saiu junto com a saída da conta.
+      if (!auth.isAuthenticated) {
+        return;
+      }
 
       // A senha inicial pendente é o único 403 que não é falta de sessão: a saída
       // é trocar a senha, então o aviso diz isso em vez de sugerir novo login.
@@ -582,7 +595,9 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
           ),
           const SizedBox(width: 16),
           Expanded(
-            child: access.canRequestLoan
+            child: access.canRequestLoan && _loanCheckFailed
+                ? _buildLoanCheckFailure(context)
+                : access.canRequestLoan
                 ? _BorrowButton(
                     status: _status,
                     dueDate: _dueDate,
@@ -595,6 +610,26 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildLoanCheckFailure(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return Column(
+      children: [
+        Text(
+          l10n.connectionErrorMessage,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Theme.of(context).hintColor),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: _load,
+          icon: const Icon(Icons.refresh),
+          label: Text(l10n.retryAction),
+        ),
+      ],
     );
   }
 

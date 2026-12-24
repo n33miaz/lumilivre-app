@@ -45,6 +45,22 @@ void main() {
       });
     });
 
+    group('fromJson - formato real da API', () {
+      final details = BookDetails.fromJson(BookDetailsFixtures.bookResponse);
+
+      test('deve ler availableCopies e totalCopies', () {
+        expect(details.exemplaresDisponiveis, 3);
+        expect(details.totalExemplares, 5);
+      });
+
+      test('deve ler os demais campos e manter a data pura', () {
+        expect(details.nome, 'Duna');
+        expect(details.tipoCapa, 'Capa dura');
+        expect(details.classificacaoEtaria, 'Livre');
+        expect(details.dataLancamento, DateTime(1965, 8, 1));
+      });
+    });
+
     group('fromJson - dados mínimos/nulos', () {
       late BookDetails details;
       setUp(
@@ -69,8 +85,7 @@ void main() {
         expect(details.rating, 4.6);
       });
 
-      /// `GET /api/books/{id}` não devolve contagem de exemplares. Enquanto isso
-      /// virava `0`, o app concluía "sem exemplares cadastrados" para todo livro
+      /// A contagem pode vir nula. Enquanto isso virava `0`, o app concluía "sem exemplares cadastrados" para todo livro
       /// do acervo e o botão de solicitar ficava morto em qualquer ficha.
       test('contagem de exemplares ausente deve ficar nula, nao zero', () {
         expect(details.exemplaresDisponiveis, isNull);

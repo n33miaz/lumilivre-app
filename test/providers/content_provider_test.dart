@@ -78,10 +78,7 @@ void main() {
 
       expect(provider.unseenCount, 0);
       final prefs = await SharedPreferences.getInstance();
-      expect(
-        prefs.getString('mural_last_seen_v1_7'),
-        agora.toIso8601String(),
-      );
+      expect(prefs.getString('mural_last_seen_v1_7'), agora.toIso8601String());
     });
 
     /// O ponto do marcador ser persistido: abrir o app de novo não pode

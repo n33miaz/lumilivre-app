@@ -23,6 +23,40 @@ void main() {
       expect(result, DateTime(2023, 6, 15));
     });
 
+    test('deve converter valor com offset para a hora local', () {
+      for (final raw in ['2026-03-10T01:00:00Z', '2026-03-09T22:00:00-03:00']) {
+        final result = parseDate(raw, fallback: () => DateTime(1900));
+
+        expect(result.isUtc, isFalse, reason: raw);
+        expect(result.isAtSameMomentAs(DateTime.utc(2026, 3, 10, 1)), isTrue);
+      }
+    });
+
+    // O Dart não troca o fuso de dentro do processo, então este só vale quando
+    // a suíte roda com `TZ=America/Sao_Paulo`.
+    test(
+      '22:00 em America/Sao_Paulo continua no mesmo dia',
+      () {
+        final result = parseDate(
+          '2026-03-10T01:00:00Z',
+          fallback: () => DateTime(1900),
+        );
+
+        expect((result.day, result.hour), (9, 22));
+      },
+      skip: DateTime(2026, 3, 9).timeZoneOffset != const Duration(hours: -3)
+          ? 'rode com TZ=America/Sao_Paulo'
+          : false,
+    );
+
+    test('nao deve deslocar data pura nem valor sem offset', () {
+      DateTime parse(String raw) =>
+          parseDate(raw, fallback: () => DateTime(1900));
+
+      expect(parse('2026-03-10'), DateTime(2026, 3, 10));
+      expect(parse('2026-03-10T22:00:00'), DateTime(2026, 3, 10, 22));
+    });
+
     test('deve retornar fallback para null', () {
       final result = parseDate(null, fallback: () => DateTime(1900, 1, 1));
       expect(result, DateTime(1900, 1, 1));

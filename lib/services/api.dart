@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 
 import '../models/app_content.dart';
 import '../models/app_version_info.dart';
@@ -45,16 +46,39 @@ class ApiService {
 
   ApiService._internal();
 
-  final AuthApi _auth = AuthApi();
-  final AppVersionApi _appVersion = AppVersionApi();
-  final CatalogApi _catalog = CatalogApi();
-  final ContentApi _content = ContentApi();
-  final BookApi _book = BookApi();
-  final LoanApi _loan = LoanApi();
+  /// Transporte de todas as chamadas que passam por esta fachada.
+  final _SessionClient _client = _SessionClient();
+
+  late final AuthApi _auth = AuthApi(client: _client);
+  late final AppVersionApi _appVersion = AppVersionApi(client: _client);
+  late final CatalogApi _catalog = CatalogApi(client: _client);
+  late final ContentApi _content = ContentApi(client: _client);
+  late final BookApi _book = BookApi(client: _client);
+  late final LoanApi _loan = LoanApi(client: _client);
   final ReaderApi _reader = ReaderApi();
   final RankingApi _ranking = RankingApi();
-  final SettingsApi _settings = SettingsApi();
+  late final SettingsApi _settings = SettingsApi(client: _client);
   final UploadApi _upload = UploadApi();
+
+  /// Quem quer saber que o servidor recusou (401) um token de sessão.
+  ///
+  /// Recebe o token que a requisição levou, e não só o aviso: uma resposta
+  /// atrasada de antes da troca de senha, ou de quem já saiu da conta, não pode
+  /// derrubar a sessão atual. Quem compara é o `AuthProvider`.
+  void Function(String token)? get onSessionRejected =>
+      _client.onSessionRejected;
+  set onSessionRejected(void Function(String token)? listener) =>
+      _client.onSessionRejected = listener;
+
+  /// Troca a rede por um cliente falso; `null` volta ao cliente de verdade.
+  @visibleForTesting
+  set transport(http.Client? client) => _client.inner = client;
+
+  /// Faz passar pelo [_client] também os serviços que usam as funções soltas do
+  /// `package:http` (`http.get`, `MultipartRequest.send`) em vez de receber um
+  /// cliente.
+  Future<T> _onSessionClient<T>(Future<T> Function() call) =>
+      http.runWithClient(call, () => _client);
 
   /// Espera o servidor acordar e refaz a chamada, uma vez.
   ///
@@ -186,12 +210,20 @@ class ApiService {
   // --- Readers ---
 
   Future<String?> getReaderName(String registrationNumber, String token) =>
-      _whenServerWakes(() => _reader.getReaderName(registrationNumber, token));
+      _whenServerWakes(
+        () => _onSessionClient(
+          () => _reader.getReaderName(registrationNumber, token),
+        ),
+      );
 
   Future<Map<String, dynamic>?> getReaderData(
     String registrationNumber,
     String token,
-  ) => _whenServerWakes(() => _reader.getReaderData(registrationNumber, token));
+  ) => _whenServerWakes(
+    () => _onSessionClient(
+      () => _reader.getReaderData(registrationNumber, token),
+    ),
+  );
 
   // --- Ranking ---
 
@@ -202,20 +234,24 @@ class ApiService {
     int? turnoId,
     required String token,
   }) => _whenServerWakes(
-    () => _ranking.getRanking(
-      top: top,
-      cursoId: cursoId,
-      moduloId: moduloId,
-      turnoId: turnoId,
-      token: token,
+    () => _onSessionClient(
+      () => _ranking.getRanking(
+        top: top,
+        cursoId: cursoId,
+        moduloId: moduloId,
+        turnoId: turnoId,
+        token: token,
+      ),
     ),
   );
 
   Future<List<FilterItem>> getSimpleList(String endpoint, String token) =>
-      _whenServerWakes(() => _ranking.getSimpleList(endpoint, token));
+      _whenServerWakes(
+        () => _onSessionClient(() => _ranking.getSimpleList(endpoint, token)),
+      );
 
   Future<List<FilterItem>> getCursos(String token) =>
-      _whenServerWakes(() => _ranking.getCursos(token));
+      _whenServerWakes(() => _onSessionClient(() => _ranking.getCursos(token)));
 
   // --- Settings ---
 
@@ -229,10 +265,41 @@ class ApiService {
     String token,
     String filePath, {
     Uint8List? webBytes,
-  }) => _upload.uploadProfilePicture(
-    readerRegistrationNumber,
-    token,
-    filePath,
-    webBytes: webBytes,
+  }) => _onSessionClient(
+    () => _upload.uploadProfilePicture(
+      readerRegistrationNumber,
+      token,
+      filePath,
+      webBytes: webBytes,
+    ),
   );
+}
+
+/// Cliente HTTP único da fachada: o ponto por onde toda resposta passa.
+///
+/// O token vale algumas horas e nada no app reagia ao 401: no dia seguinte a
+/// tela parecia logada e vinha tudo vazio. A checagem mora no transporte, e não
+/// em cada serviço, porque vários deles engolem o erro e devolvem lista vazia.
+class _SessionClient extends http.BaseClient {
+  void Function(String token)? onSessionRejected;
+
+  /// Preguiçoso: a fachada é um singleton, e abrir transporte na criação dela
+  /// seria abri-lo antes de o app existir.
+  http.Client? inner;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final response = await (inner ??= http.Client()).send(request);
+    if (response.statusCode == 401) {
+      const scheme = 'Bearer ';
+      final authorization = request.headers['Authorization'] ?? '';
+      if (authorization.startsWith(scheme)) {
+        onSessionRejected?.call(authorization.substring(scheme.length));
+      }
+    }
+    return response;
+  }
+
+  // `close` fica no padrão do `BaseClient`, que não faz nada: as funções soltas
+  // do `package:http` fecham o cliente depois de cada chamada, e este é de todas.
 }

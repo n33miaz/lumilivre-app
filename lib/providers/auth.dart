@@ -1,14 +1,18 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 
+import '../l10n/app_localizations.dart';
 import '../services/auth_storage.dart';
 import '../services/api.dart';
 import '../services/biometric_auth.dart';
 import '../models/user.dart';
+import '../widgets/app_toast.dart';
 
 class AuthProvider with ChangeNotifier {
   AuthProvider({BiometricAuth? biometrics})
-    : _biometrics = biometrics ?? BiometricAuth();
+    : _biometrics = biometrics ?? BiometricAuth() {
+    _apiService.onSessionRejected = expireSession;
+  }
 
   final ApiService _apiService = ApiService();
   final AuthStorage _authStorage = AuthStorage();
@@ -170,11 +174,7 @@ class AuthProvider with ChangeNotifier {
   Future<void> logout() async {
     final token = _user?.token;
 
-    _user = null;
-    _isGuest = false;
-    _isInitialPassword = false;
-    _guidedTourCompleted = true;
-    _biometricLocked = false;
+    _forgetUser();
     await _authStorage.clearSession();
 
     notifyListeners();
@@ -182,5 +182,76 @@ class AuthProvider with ChangeNotifier {
     if (token != null && token.isNotEmpty) {
       await _apiService.logout(token);
     }
+  }
+
+  /// Encerra a sessão que o servidor deixou de aceitar e diz o motivo.
+  ///
+  /// Só vale para o token em uso: a resposta atrasada de uma requisição antiga
+  /// não derruba quem acabou de entrar ou de trocar a senha. Não chama o logout
+  /// da API porque não há o que revogar em um token que ela já recusa.
+  Future<void> expireSession(String rejectedToken) async {
+    if (_user == null || _user!.token != rejectedToken) {
+      return;
+    }
+
+    _forgetUser();
+    notifyListeners();
+    _announceExpiredSession();
+    await _authStorage.clearSession();
+  }
+
+  void _forgetUser() {
+    _user = null;
+    _isGuest = false;
+    _isInitialPassword = false;
+    _guidedTourCompleted = true;
+    _biometricLocked = false;
+  }
+
+  /// Fecha o que estiver aberto sobre a página e mostra o aviso.
+  ///
+  /// O 401 pode vir de qualquer chamada, inclusive das que a tela não espera,
+  /// então o aviso não tem um `BuildContext` de quem pediu: ele sai pelo
+  /// `Navigator` do app. Diálogo e sheet fecham porque dependem da sessão que
+  /// acabou (o de senha obrigatória nem tem outra saída); a página fica, e a
+  /// ficha do livro convida a entrar sem perder o lugar.
+  void _announceExpiredSession() {
+    final navigator = _appNavigator();
+    if (navigator == null) {
+      return;
+    }
+
+    navigator.popUntil((route) => route is! PopupRoute);
+
+    final l10n = AppLocalizations.of(navigator.context);
+    if (l10n != null) {
+      AppToast.of(navigator.context).error(l10n.sessionExpiredMessage);
+    }
+  }
+
+  static NavigatorState? _appNavigator() {
+    NavigatorState? found;
+
+    void visit(Element element) {
+      if (found != null) {
+        return;
+      }
+      if (element is StatefulElement && element.state is NavigatorState) {
+        found = element.state as NavigatorState;
+        return;
+      }
+      element.visitChildElements(visit);
+    }
+
+    WidgetsBinding.instance.rootElement?.visitChildElements(visit);
+    return found;
+  }
+
+  @override
+  void dispose() {
+    if (_apiService.onSessionRejected == expireSession) {
+      _apiService.onSessionRejected = null;
+    }
+    super.dispose();
   }
 }

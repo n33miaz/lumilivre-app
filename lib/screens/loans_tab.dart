@@ -9,6 +9,7 @@ import 'package:lumilivre/models/paged_result.dart';
 import 'package:lumilivre/services/api.dart';
 import 'package:lumilivre/utils/app_motion.dart';
 import 'package:lumilivre/utils/incremental_pager.dart';
+import 'package:lumilivre/widgets/app_toast.dart';
 import 'package:lumilivre/widgets/loan_card.dart';
 import 'package:lumilivre/providers/auth.dart';
 import 'package:lumilivre/utils/constants.dart';
@@ -29,6 +30,10 @@ class _LoansTabState extends State<LoansTab> {
   final ApiService _apiService = ApiService();
 
   bool _isLoadingActive = true;
+
+  /// A última busca de "Em Andamento" falhou: lista vazia aqui não quer dizer
+  /// que o leitor não tem empréstimo.
+  bool _activeFailed = false;
   List<Loan> _inProgress = [];
   List<Loan> _closedRequests = [];
 
@@ -105,14 +110,27 @@ class _LoansTabState extends State<LoansTab> {
       setState(() {
         _inProgress = buckets.inProgress;
         _closedRequests = buckets.closedRequests;
+        _activeFailed = false;
         _isLoadingActive = false;
       });
     } catch (e) {
       if (kDebugMode) {
         debugPrint('Erro ao carregar empréstimos: $e');
       }
-      if (mounted) {
-        setState(() => _isLoadingActive = false);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _activeFailed = true;
+        _isLoadingActive = false;
+      });
+      // Com lista na tela, ela fica e o aviso é passageiro: apagar o que o leitor
+      // já via seria pior que mostrar o estado de um minuto atrás.
+      final hasSomething = _inProgress.isNotEmpty || _closedRequests.isNotEmpty;
+      if (hasSomething && _session() != null) {
+        AppToast.of(
+          context,
+        ).error(AppLocalizations.of(context)!.connectionErrorMessage);
       }
     }
   }
@@ -307,6 +325,9 @@ class _LoansTabState extends State<LoansTab> {
     if (_isLoadingActive) {
       return const Center(child: CircularProgressIndicator());
     }
+    if (_activeFailed && _inProgress.isEmpty) {
+      return _LoadFailure(onRetry: _loadActive);
+    }
     return _LoansListSimple(
       loans: _inProgress,
       isHistory: false,
@@ -339,7 +360,11 @@ class _LoansTabState extends State<LoansTab> {
     // Lista vazia por falha é diferente de lista vazia por não ter histórico, e a
     // grade de categoria já mostrava as duas com o mesmo texto.
     if (isEmpty && pager.failed) {
-      return _HistoryFailure(onRetry: _retryHistory);
+      return _LoadFailure(onRetry: _refreshAll);
+    }
+    // As solicitações recusadas moram nesta aba mas vêm da busca da outra.
+    if (isEmpty && _activeFailed) {
+      return _LoadFailure(onRetry: _refreshAll);
     }
     if (isEmpty) {
       return _LoansListSimple(
@@ -463,9 +488,9 @@ class _HistoryFooter extends StatelessWidget {
   }
 }
 
-/// Histórico que não conseguiu carregar nem a primeira página.
-class _HistoryFailure extends StatelessWidget {
-  const _HistoryFailure({required this.onRetry});
+/// Aba que não conseguiu carregar nada, com nova tentativa.
+class _LoadFailure extends StatelessWidget {
+  const _LoadFailure({required this.onRetry});
 
   final Future<void> Function() onRetry;
 

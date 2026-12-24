@@ -81,10 +81,13 @@ void main() {
       expect(access.canEditAvatar, isFalse);
     });
 
-    test('deve manter aba e mural visiveis para receber o convite de login', () {
-      expect(access.rankingTabVisible, isTrue);
-      expect(access.contentsVisible, isTrue);
-    });
+    test(
+      'deve manter aba e mural visiveis para receber o convite de login',
+      () {
+        expect(access.rankingTabVisible, isTrue);
+        expect(access.contentsVisible, isTrue);
+      },
+    );
   });
 
   group('GuestAccess do leitor autenticado', () {

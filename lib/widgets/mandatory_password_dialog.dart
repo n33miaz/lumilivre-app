@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -43,13 +45,14 @@ class _MandatoryPasswordDialogState extends State<MandatoryPasswordDialog> {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final l10n = AppLocalizations.of(context)!;
     final toast = AppToast.of(context);
+    final token = auth.user!.token;
 
     try {
       final newToken = await _apiService.changePassword(
         auth.user!.readerRegistrationNumber!,
         _currentPasswordController.text,
         _newPasswordController.text,
-        auth.user!.token,
+        token,
       );
 
       if (mounted) {
@@ -63,6 +66,12 @@ class _MandatoryPasswordDialogState extends State<MandatoryPasswordDialog> {
         Navigator.of(context).pop();
       }
     } catch (e) {
+      // Esta rota responde 403, e não 401, a um token vencido. Senha atual
+      // errada é 400, então aqui a recusa de acesso é sempre a sessão.
+      if (ApiException.classify(e).needsAuthentication) {
+        await auth.expireSession(token);
+        return;
+      }
       if (mounted) {
         final failure = ApiException.fromError(e);
         toast.error(
@@ -75,6 +84,15 @@ class _MandatoryPasswordDialogState extends State<MandatoryPasswordDialog> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  /// A saída de quem não consegue trocar a senha agora: o diálogo não fecha de
+  /// outro jeito. A sessão sai antes do `pop` para o fluxo de entrada, que
+  /// retoma quando ele fecha, já encontrar a conta encerrada.
+  void _signOut() {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    unawaited(auth.logout());
+    Navigator.of(context).pop();
   }
 
   @override
@@ -160,6 +178,13 @@ class _MandatoryPasswordDialogState extends State<MandatoryPasswordDialog> {
                       ),
                     )
                   : Text(l10n.saveAction),
+            ),
+          ),
+          SizedBox(
+            width: double.infinity,
+            child: TextButton(
+              onPressed: _isLoading ? null : _signOut,
+              child: Text(l10n.logout),
             ),
           ),
         ],
