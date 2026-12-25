@@ -93,7 +93,7 @@ class AuthProvider with ChangeNotifier {
 
     try {
       final newToken = await _apiService.changePassword(
-        user.readerRegistrationNumber ?? '',
+        user.readerRegistrationNumber,
         current,
         replacement,
         token,

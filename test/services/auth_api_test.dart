@@ -157,6 +157,23 @@ void main() {
       });
     });
 
+    test('changePassword sem leitor deve enviar so as duas senhas', () async {
+      late http.Request capturedRequest;
+      final api = AuthApi(
+        client: MockClient((request) async {
+          capturedRequest = request;
+          return http.Response('', 204);
+        }),
+      );
+
+      await api.changePassword(null, 'atual', 'nova', 'jwt-token');
+
+      expect(jsonDecode(capturedRequest.body), {
+        'currentPassword': 'atual',
+        'newPassword': 'nova',
+      });
+    });
+
     /// A troca revoga no servidor os tokens emitidos antes dela, o desta
     /// requisição incluído: sem devolver o token da resposta, o app deslogaria o
     /// usuário no request seguinte ao sucesso.

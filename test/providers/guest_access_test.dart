@@ -1,6 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumilivre/models/library_settings.dart';
+import 'package:lumilivre/models/user.dart';
 import 'package:lumilivre/providers/auth.dart';
 import 'package:lumilivre/providers/guest_access.dart';
 import 'package:lumilivre/providers/settings.dart';
@@ -38,6 +39,17 @@ GuestAccess _reader({LibrarySettings? settings, bool hasReader = true}) =>
       hasReader: hasReader,
       settings: settings ?? _settings(),
     );
+
+/// Conta em uso, sem passar pelo login nem pelo armazenamento.
+class _SignedIn extends AuthProvider {
+  _SignedIn(this.user);
+
+  @override
+  final LoginResponse user;
+
+  @override
+  bool get isAuthenticated => true;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -126,6 +138,30 @@ void main() {
     expect(access.canLikeBooks, isTrue);
     expect(access.canManageAccount, isTrue);
   });
+
+  for (final (registrationNumber, canEdit) in [
+    ('', false),
+    ('  ', false),
+    ('2025001', true),
+  ]) {
+    test('conta criada com "$registrationNumber" troca a foto: $canEdit', () {
+      final access = GuestAccess.resolve(
+        auth: _SignedIn(
+          LoginResponse(
+            id: '7',
+            email: 'conta@escola.com',
+            role: 'READER',
+            readerRegistrationNumber: registrationNumber,
+            token: 'jwt',
+            isInitialPassword: false,
+          ),
+        ),
+        settings: SettingsProvider(),
+      );
+
+      expect(access.canEditAvatar, canEdit);
+    });
+  }
 
   group('GuestAccess com convidado desligado pela biblioteca', () {
     test('sessao de convidado deixa de valer', () {

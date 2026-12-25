@@ -125,7 +125,7 @@ class ApiService {
       _auth.login(user, password);
 
   Future<String?> changePassword(
-    String matricula,
+    String? matricula,
     String currentPassword,
     String newPassword,
     String token,

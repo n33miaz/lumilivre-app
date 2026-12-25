@@ -63,6 +63,33 @@ void main() {
       });
     });
 
+    group('construído direto', () {
+      LoginResponse build(String? registrationNumber) => LoginResponse(
+        id: '1',
+        email: 'leitor@escola.com',
+        role: 'READER',
+        readerRegistrationNumber: registrationNumber,
+        token: 'jwt-token-mock-123',
+        isInitialPassword: false,
+      );
+
+      for (final (sent, kept) in [
+        ('', null),
+        ('  ', null),
+        (' 2025001 ', ' 2025001 '),
+      ]) {
+        test('deve guardar "$sent" como $kept, também após o JSON', () {
+          final user = build(sent);
+          expect(user.readerRegistrationNumber, kept);
+          expect(user.toJson()['readerRegistrationNumber'], kept);
+          expect(
+            LoginResponse.fromJson(user.toJson()).readerRegistrationNumber,
+            kept,
+          );
+        });
+      }
+    });
+
     group('toJson', () {
       test('deve serializar todos os campos', () {
         final user = LoginResponse.fromJson(UserFixtures.validLoginResponse);
