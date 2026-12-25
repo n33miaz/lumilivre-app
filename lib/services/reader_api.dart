@@ -8,26 +8,6 @@ import '../utils/parsers.dart';
 import 'request_context.dart';
 
 class ReaderApi {
-  Future<String?> getReaderName(String registrationNumber, String token) async {
-    final url = Uri.parse('$apiBaseUrl/api/readers/$registrationNumber');
-
-    try {
-      final response = await http
-          .get(url, headers: await RequestContext.headers(token: token))
-          .timeout(ApiTimeouts.standard);
-
-      if (response.statusCode == 200) {
-        final jsonResponse =
-            json.decode(utf8.decode(response.bodyBytes))
-                as Map<String, dynamic>;
-        return jsonResponse['fullName']?.toString();
-      }
-    } catch (e) {
-      if (kDebugMode) debugPrint('Erro ao buscar nome do leitor: $e');
-    }
-    return null;
-  }
-
   Future<Map<String, dynamic>?> getReaderData(
     String registrationNumber,
     String token,

@@ -193,12 +193,6 @@ class ApiService {
     () => _loan.getMyRequests(readerRegistrationNumber, token),
   );
 
-  Future<bool> requestLoan(
-    String readerRegistrationNumber,
-    String tombo,
-    String token,
-  ) => _loan.requestLoan(readerRegistrationNumber, tombo, token);
-
   Future<void> requestLoanByBookId(
     String readerRegistrationNumber,
     String livroId,
@@ -213,13 +207,6 @@ class ApiService {
   );
 
   // --- Readers ---
-
-  Future<String?> getReaderName(String registrationNumber, String token) =>
-      _whenServerWakes(
-        () => _onSessionClient(
-          () => _reader.getReaderName(registrationNumber, token),
-        ),
-      );
 
   Future<Map<String, dynamic>?> getReaderData(
     String registrationNumber,

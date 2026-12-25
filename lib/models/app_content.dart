@@ -1,12 +1,9 @@
-import 'dart:convert';
-
 import 'package:lumilivre/utils/parsers.dart';
 
 /// Item do mural (feed de conteúdos) devolvido por `GET /api/contents/feed`.
 ///
 /// [contentType] assume os valores `ANNOUNCEMENT`, `ATTACHMENT` ou `WORK`.
 class AppContent {
-  final String id;
   final String contentType;
   final String title;
   final String? body;
@@ -21,7 +18,6 @@ class AppContent {
   final DateTime createdAt;
 
   const AppContent({
-    required this.id,
     required this.contentType,
     required this.title,
     this.body,
@@ -42,7 +38,6 @@ class AppContent {
 
   factory AppContent.fromMap(Map<String, dynamic> map) {
     return AppContent(
-      id: (map['id'] ?? '').toString(),
       contentType: (map['contentType'] ?? '').toString().trim().toUpperCase(),
       title: (map['title'] ?? '').toString(),
       body: _stringOrNull(map['body']),
@@ -57,9 +52,6 @@ class AppContent {
       createdAt: parseDate(map['createdAt'], fallback: DateTime.now),
     );
   }
-
-  factory AppContent.fromJson(String source) =>
-      AppContent.fromMap(json.decode(source) as Map<String, dynamic>);
 
   static String? _stringOrNull(dynamic value) {
     if (value == null) {

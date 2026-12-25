@@ -6,7 +6,6 @@ BookDetails bookDetailsFromJson(String str) =>
     BookDetails.fromJson(json.decode(str));
 
 class BookDetails {
-  final String id;
   final String isbn;
   final String nome;
   final DateTime dataLancamento;
@@ -32,7 +31,6 @@ class BookDetails {
   final double rating;
 
   BookDetails({
-    required this.id,
     required this.isbn,
     required this.nome,
     required this.dataLancamento,
@@ -55,7 +53,6 @@ class BookDetails {
   factory BookDetails.fromJson(Map<String, dynamic> json) {
     final genresRaw = json['generos'] ?? json['genres'];
     return BookDetails(
-      id: json['id']?.toString() ?? '',
       isbn: (json['isbn'] ?? 'N/A').toString(),
       nome: (json['nome'] ?? json['title'] ?? 'Título Indisponível').toString(),
       dataLancamento: parseDate(
