@@ -133,10 +133,7 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
 
       // Empréstimo é do leitor: sem matrícula não há o que consultar nem pedir.
       final registrationNumber = user.readerRegistrationNumber;
-      if (registrationNumber == null) {
-        setState(() => _status = LoanStatus.readersOnly);
-        return;
-      }
+      if (registrationNumber == null) return;
       final token = user.token;
 
       // O cadastro do leitor era buscado aqui só para checar penalidade. Saiu
@@ -621,21 +618,24 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
           _LikeButton(
             book: widget.book,
             canLike: access.canLikeBooks,
-            onPressed: access.canLikeBooks ? _handleInterest : _openLogin,
+            onPressed: access.canLikeBooks
+                ? _handleInterest
+                : access.isAuthenticated
+                ? null
+                : _openLogin,
           ),
           const SizedBox(width: 16),
           Expanded(
-            child: access.canRequestLoan && _loanCheckFailed
+            child: !access.isAuthenticated
+                ? _BorrowButton(status: LoanStatus.guest, onPressed: _openLogin)
+                : !access.canRequestLoan
+                ? const _BorrowButton(status: LoanStatus.readersOnly)
+                : _loanCheckFailed
                 ? _buildLoanCheckFailure(context)
-                : access.canRequestLoan
-                ? _BorrowButton(
+                : _BorrowButton(
                     status: _status,
                     dueDate: _dueDate,
                     onPressed: _handleLoanRequest,
-                  )
-                : _BorrowButton(
-                    status: LoanStatus.guest,
-                    onPressed: _openLogin,
                   ),
           ),
         ],
@@ -768,7 +768,8 @@ class _LikeButton extends StatelessWidget {
   /// login.
   final bool canLike;
 
-  final Future<void> Function() onPressed;
+  /// Nulo na conta sem leitor: ela já entrou, e o login não mudaria nada.
+  final Future<void> Function()? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -782,7 +783,9 @@ class _LikeButton extends StatelessWidget {
     // ficha sem legenda visível. O rótulo diz a ação, não o estado.
     final String label;
     if (!canLike) {
-      label = l10n.guestLikesTitle;
+      label = onPressed == null
+          ? l10n.loanButtonReadersOnly
+          : l10n.guestLikesTitle;
     } else {
       label = isLiked ? l10n.unlikeAction : l10n.likeAction;
     }
@@ -806,7 +809,11 @@ class _LikeButton extends StatelessWidget {
               child: Icon(
                 isLiked ? Icons.favorite : Icons.favorite_border,
                 key: ValueKey(isLiked),
-                color: isLiked ? LumiLivreTheme.like : scheme.primary,
+                color: isLiked
+                    ? LumiLivreTheme.like
+                    : onPressed == null
+                    ? scheme.onSurfaceVariant
+                    : scheme.primary,
                 size: 28,
               ),
             ),

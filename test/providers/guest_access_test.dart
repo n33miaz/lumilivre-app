@@ -90,7 +90,6 @@ void main() {
       expect(access.canRequestLoan, isFalse);
       expect(access.canLikeBooks, isFalse);
       expect(access.canSeeOwnLoans, isFalse);
-      expect(access.canReadRanking, isFalse);
       expect(access.canReadContents, isFalse);
       expect(access.canManageAccount, isFalse);
       expect(access.canEditAvatar, isFalse);
@@ -112,7 +111,6 @@ void main() {
       expect(access.canRequestLoan, isTrue);
       expect(access.canLikeBooks, isTrue);
       expect(access.canSeeOwnLoans, isTrue);
-      expect(access.canReadRanking, isTrue);
       expect(access.canReadContents, isTrue);
       expect(access.canManageAccount, isTrue);
       expect(access.canEditAvatar, isTrue);
@@ -124,19 +122,35 @@ void main() {
       );
 
       expect(access.rankingTabVisible, isFalse);
-      expect(access.canReadRanking, isFalse);
       expect(access.contentsVisible, isFalse);
       expect(access.canReadContents, isFalse);
       expect(access.canEditAvatar, isFalse);
     });
   });
 
-  test('conta sem leitor vinculado nao troca a foto', () {
+  group('GuestAccess da conta sem leitor vinculado', () {
     final access = _reader(hasReader: false);
 
-    expect(access.canEditAvatar, isFalse);
-    expect(access.canLikeBooks, isTrue);
-    expect(access.canManageAccount, isTrue);
+    test('nao deve ver emprestimos proprios', () {
+      expect(access.canSeeOwnLoans, isFalse);
+    });
+
+    test('nao deve solicitar emprestimo', () {
+      expect(access.canRequestLoan, isFalse);
+    });
+
+    test('nao deve curtir', () {
+      expect(access.canLikeBooks, isFalse);
+    });
+
+    test('nao deve trocar a foto', () {
+      expect(access.canEditAvatar, isFalse);
+    });
+
+    test('deve manter o mural e a conta', () {
+      expect(access.canReadContents, isTrue);
+      expect(access.canManageAccount, isTrue);
+    });
   });
 
   for (final (registrationNumber, canEdit) in [

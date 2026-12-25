@@ -20,11 +20,11 @@ class LoginResponse {
     required this.token,
     required this.isInitialPassword,
     this.guidedTourCompleted = true,
-  }) : readerRegistrationNumber = _filled(readerRegistrationNumber);
+  }) : readerRegistrationNumber = filledNumber(readerRegistrationNumber);
 
   /// Vazio é o mesmo que ausente: conta sem leitor vinculado. O que não é vazio
   /// fica como veio, porque a API compara com o número que ela guardou.
-  static String? _filled(String? number) =>
+  static String? filledNumber(String? number) =>
       (number?.trim().isEmpty ?? true) ? null : number;
 
   factory LoginResponse.fromJson(Map<String, dynamic> json) {
@@ -33,9 +33,9 @@ class LoginResponse {
       email: json["email"],
       role: json["role"],
       readerRegistrationNumber:
-          _filled(json["readerRegistrationNumber"]) ??
-          _filled(json["registrationNumber"]) ??
-          _filled(json["matriculaAluno"]) ??
+          filledNumber(json["readerRegistrationNumber"]) ??
+          filledNumber(json["registrationNumber"]) ??
+          filledNumber(json["matriculaAluno"]) ??
           json["studentRegistrationNumber"],
       token: json["token"],
       isInitialPassword:

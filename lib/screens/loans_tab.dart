@@ -578,7 +578,7 @@ class _LoansListSimple extends StatelessWidget {
     if (loans.isEmpty) {
       // Empréstimo é do leitor: sem um vinculado, atualizar não traria nada.
       final access = GuestAccess.of(context);
-      final readersOnly = access.isAuthenticated && !access.hasReader;
+      final readersOnly = access.isAuthenticated && !access.canSeeOwnLoans;
       // Mesmo par de tons dos outros estados vazios do app (mural, categoria):
       // ícone em 50% do texto secundário, frase no texto secundário.
       return Center(

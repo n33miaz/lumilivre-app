@@ -13,6 +13,7 @@ import 'package:lumilivre/providers/auth.dart';
 import 'package:lumilivre/screens/auth/login.dart';
 import 'package:lumilivre/screens/book_details.dart';
 import 'package:lumilivre/screens/loans_tab.dart';
+import 'package:lumilivre/screens/profile.dart';
 import 'package:lumilivre/services/api.dart';
 import 'package:lumilivre/widgets/app_modal.dart';
 import 'package:lumilivre/widgets/change_password_dialog.dart';
@@ -169,6 +170,38 @@ void main() {
         await auth.changePassword('atual', 'nova');
 
         expect(body, {'currentPassword': 'atual', 'newPassword': 'nova'});
+      });
+    }
+
+    for (final (name, isGuest, registrationNumber) in [
+      ('convidado', true, null),
+      ('conta sem leitor', false, null),
+      ('leitor', false, '2025001'),
+    ]) {
+      testWidgets('perfil mostra os emprestimos para: $name', (tester) async {
+        if (isGuest) {
+          auth = AuthProvider()..loginAsGuest();
+        } else {
+          await signIn(registrationNumber: registrationNumber);
+        }
+        final isReader = registrationNumber != null;
+        final log = <String>[];
+        _serve(() => _json([_loan('Duna')]), log: log);
+        await tester.pumpWidget(
+          sessionApp(auth: auth, home: const ProfileScreen()),
+        );
+        await settle(tester);
+
+        expect(
+          find.text(l10n.guestLoansTitle),
+          isGuest ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.text(l10n.loanButtonReadersOnly),
+          !isGuest && !isReader ? findsOneWidget : findsNothing,
+        );
+        expect(find.text('Duna'), isReader ? findsWidgets : findsNothing);
+        expect(log.any((entry) => entry.contains('/loan')), isReader);
       });
     }
 
@@ -386,6 +419,32 @@ void main() {
           expect(log.where((entry) => entry.contains('/loan')), isEmpty);
         },
       );
+    }
+
+    for (final (name, registrationNumber, label) in [
+      ('sem leitor', null, (AppLocalizations l) => l.loanButtonReadersOnly),
+      ('de leitor', '2025001', (AppLocalizations l) => l.likeAction),
+    ]) {
+      testWidgets('coracao da conta $name', (tester) async {
+        await signIn(registrationNumber: registrationNumber);
+        _serve(() => _json([]));
+        await tester.pumpWidget(
+          sessionApp(
+            auth: auth,
+            home: BookDetailsScreen(book: book),
+          ),
+        );
+        await settle(tester);
+
+        expect(find.byTooltip(label(l10n)), findsOneWidget);
+        final heart = tester.widget<InkWell>(
+          find.ancestor(
+            of: find.byIcon(Icons.favorite_border),
+            matching: find.byType(InkWell),
+          ),
+        );
+        expect(heart.onTap != null, registrationNumber != null);
+      });
     }
 
     testWidgets('401 nos emprestimos mantem o livro e convida ao login', (
