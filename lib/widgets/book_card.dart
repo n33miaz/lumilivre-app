@@ -8,15 +8,9 @@ import 'package:lumilivre/utils/constants.dart';
 
 class BookCard extends StatelessWidget {
   final Book book;
-  final double width;
   final bool isCompact;
 
-  const BookCard({
-    super.key,
-    required this.book,
-    this.width = 150,
-    this.isCompact = false,
-  });
+  const BookCard({super.key, required this.book, this.isCompact = false});
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +36,7 @@ class BookCard extends StatelessWidget {
         );
       },
       child: Container(
-        width: width,
+        width: 150,
         // Filete no lugar da sombra, como em toda carta do app. Vem em
         // `foregroundDecoration` porque a borda de `decoration` é pintada
         // **antes** do filho, e aqui o filho é a capa sangrando até a margem —
