@@ -157,22 +157,35 @@ void main() {
       });
     });
 
-    test('changePassword sem leitor deve enviar so as duas senhas', () async {
-      late http.Request capturedRequest;
-      final api = AuthApi(
-        client: MockClient((request) async {
-          capturedRequest = request;
-          return http.Response('', 204);
-        }),
-      );
+    for (final (name, registrationNumber, sent) in [
+      ('nulo', null, null),
+      ('vazio', '', null),
+      ('em branco', '  ', null),
+      ('preenchido', '2025001', '2025001'),
+    ]) {
+      test('changePassword com numero $name envia: $sent', () async {
+        late http.Request capturedRequest;
+        final api = AuthApi(
+          client: MockClient((request) async {
+            capturedRequest = request;
+            return http.Response('', 204);
+          }),
+        );
 
-      await api.changePassword(null, 'atual', 'nova', 'jwt-token');
+        await api.changePassword(
+          registrationNumber,
+          'atual',
+          'nova',
+          'jwt-token',
+        );
 
-      expect(jsonDecode(capturedRequest.body), {
-        'currentPassword': 'atual',
-        'newPassword': 'nova',
+        expect(jsonDecode(capturedRequest.body), {
+          'registrationNumber': ?sent,
+          'currentPassword': 'atual',
+          'newPassword': 'nova',
+        });
       });
-    });
+    }
 
     /// A troca revoga no servidor os tokens emitidos antes dela, o desta
     /// requisição incluído: sem devolver o token da resposta, o app deslogaria o

@@ -69,7 +69,7 @@ class AuthApi {
             url,
             headers: await RequestContext.jsonHeaders(token: token),
             body: jsonEncode({
-              'registrationNumber': ?matricula,
+              'registrationNumber': ?LoginResponse.filledNumber(matricula),
               'currentPassword': currentPassword,
               'newPassword': newPassword,
             }),

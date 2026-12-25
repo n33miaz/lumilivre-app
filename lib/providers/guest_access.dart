@@ -59,20 +59,20 @@ class GuestAccess {
   /// `/genres/**` são públicos na API.
   bool get canBrowseCatalog => true;
 
-  /// Empréstimo, curtida, histórico e ranking são do leitor identificado.
-  bool get canRequestLoan => isAuthenticated;
-  bool get canLikeBooks => isAuthenticated;
-  bool get canSeeOwnLoans => isAuthenticated;
+  /// Empréstimo, curtida e histórico são do leitor: a conta sem um vinculado
+  /// entra no app, mas não tem nada disso.
+  bool get canRequestLoan => _isReader;
+  bool get canLikeBooks => _isReader;
+  bool get canSeeOwnLoans => _isReader;
+  bool get _isReader => isAuthenticated && hasReader;
 
-  /// Aba visível (a biblioteca habilitou) x conteúdo legível (tem sessão).
-  /// O convidado continua vendo a aba, com convite ao login no lugar da lista —
-  /// esconder a aba mudaria a contagem de abas no meio da sessão.
+  /// A biblioteca habilitou o ranking. O convidado continua vendo a aba, com
+  /// convite ao login no lugar da lista — esconder a aba mudaria a contagem de
+  /// abas no meio da sessão.
   bool get rankingTabVisible => _settings.features.ranking;
-  bool get canReadRanking => isAuthenticated && rankingTabVisible;
 
-  /// Mesma divisão do ranking, sem a palavra "aba": o mural virou botão do
-  /// cabeçalho. O convidado continua vendo o botão, com convite ao login no
-  /// lugar da lista.
+  /// Botão visível (a biblioteca habilitou) x conteúdo legível (tem sessão).
+  /// O convidado continua vendo o botão, com convite ao login no lugar da lista.
   bool get contentsVisible => _settings.features.contents;
   bool get canReadContents => isAuthenticated && contentsVisible;
 
@@ -80,6 +80,5 @@ class GuestAccess {
   bool get canManageAccount => isAuthenticated;
 
   /// A foto é do cadastro do leitor.
-  bool get canEditAvatar =>
-      isAuthenticated && hasReader && _settings.readerCanEditAvatar;
+  bool get canEditAvatar => _isReader && _settings.readerCanEditAvatar;
 }
